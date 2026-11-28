@@ -1499,13 +1499,13 @@
           game.soul.y = 318;
         }
         if (t >= 5.9 && t < 11.2) {
-          const interval = 0.11; // Faster spawn cadence
+          const interval = 0.16; // Balanced spawn cadence so the soul can outrun the beams
           const step = Math.floor((t - 5.9) / interval);
           const prevStep = Math.floor((prevT - 5.9) / interval);
           if (step > prevStep) {
             const midpointT = 8.55; // Halfway through the 5.3s blaster phase
             const switchStep = Math.floor((midpointT - 5.9) / interval);
-            const angularStep = 0.44;
+            const angularStep = 0.34;
             let angle;
 
             if (step <= switchStep) {
@@ -1522,7 +1522,7 @@
             const ty = 318 + Math.sin(angle) * dist;
             const sx = 400 + Math.cos(angle) * 430;
             const sy = 318 + Math.sin(angle) * 430;
-            spawnBlaster(sx, sy, tx, ty, angle + Math.PI, 0.95, 0.34, 0.19, 30);
+            spawnBlaster(sx, sy, tx, ty, angle + Math.PI, 0.95, 0.44, 0.22, 26);
           }
         }
         // Phase C (11.5s): Final exhausting slam
