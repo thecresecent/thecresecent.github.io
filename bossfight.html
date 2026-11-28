@@ -183,6 +183,7 @@
     bossName: 'Hashir',
     playerName: 'Mike OXlong',
     playerTitle: 'LVL 99 MAFIA BOSS',
+    returnWebsiteUrl: 'https://thecresecent.github.io',
 
     // --- THEME COLORS ---
     theme: {
@@ -332,6 +333,12 @@
     vid.addEventListener('click', () => {
       if (vid.muted && !sfx.muted) vid.muted = false;
       if (vid.paused) vid.play().catch(() => {});
+    });
+    // Redirect back to the website automatically when the ending cutscene finishes
+    vid.addEventListener('ended', () => {
+      if (GAME_CONFIG.returnWebsiteUrl) {
+        window.location.href = GAME_CONFIG.returnWebsiteUrl;
+      }
     });
   });
 
@@ -1601,18 +1608,24 @@
       game.sans.eyeState = 'closed';
       game.screenShake = 14;
       game.flashAlpha = 1.0;
-      // Prime video inside user gesture so GitHub/mobile browsers allow playback
-      if (victoryVideoEl) {
+
+      // Unlock & prime video directly inside the user click/keypress gesture
+      if (victoryVideoEl && victoryVideoEl.getAttribute('src')) {
+        victoryVideoEl.muted = sfx.muted;
         victoryVideoEl.load();
       }
+
       setTimeout(() => {
+        game.state = 'ENEMY_DIALOGUE';
         game.sans.speech = "...\n...\n...so...\nguess that's it, huh?";
         sfx.sansVoice();
         startTypewriter("* ...", () => {
           game.sans.speech = "just...\ndon't say i didn't\nwarn you.";
           sfx.sansVoice();
           startTypewriter("* ...", () => {
+            game.sans.speech = '';
             game.state = 'VICTORY';
+            setBox(110, 260, 580, 150);
             showEndingVideo('victory');
             startTypewriter(GAME_CONFIG.dialogue.victoryEndingText);
           });
@@ -1650,16 +1663,19 @@
     game.flashAlpha = 1.0;
 
     // Unlock video playback immediately inside the click/key gesture
-    if (tetoVideoEl) {
+    if (tetoVideoEl && tetoVideoEl.getAttribute('src')) {
+      tetoVideoEl.muted = sfx.muted;
       tetoVideoEl.load();
     }
 
     setTimeout(() => {
+      game.state = 'ENEMY_DIALOGUE';
       game.sans.speech = GAME_CONFIG.dialogue.tetoBossSpeech;
       sfx.sansVoice();
       startTypewriter("* ...", () => {
         game.sans.speech = '';
         game.state = 'TETO_VICTORY';
+        setBox(110, 260, 580, 150);
         showEndingVideo('teto');
         sfx.heal();
         startTypewriter(GAME_CONFIG.dialogue.tetoEndingText);
@@ -1785,7 +1801,11 @@
           game.postTextCallback = null;
           cb();
         } else if (game.state === 'VICTORY' || game.state === 'TETO_VICTORY') {
-          resetGame(false);
+          if (GAME_CONFIG.returnWebsiteUrl) {
+            window.location.href = GAME_CONFIG.returnWebsiteUrl;
+          } else {
+            resetGame(false);
+          }
         }
       }
     }
