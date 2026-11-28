@@ -154,8 +154,8 @@
     <canvas id="gameCanvas" width="800" height="600"></canvas>
 
     <!-- Ending Videos (hidden until victory) - positioned over the boss area -->
-    <video id="victoryVideo" preload="auto" playsinline style="display:none; position:absolute; top:8%; left:50%; transform:translateX(-50%); width:55%; max-height:42%; object-fit:contain; background:#000; z-index:30; border:3px solid #ffff00;"></video>
-    <video id="tetoVideo" preload="auto" playsinline style="display:none; position:absolute; top:8%; left:50%; transform:translateX(-50%); width:55%; max-height:42%; object-fit:contain; background:#000; z-index:30; border:3px solid #ff3366;"></video>
+    <video id="victoryVideo" preload="auto" playsinline style="display:none; position:absolute; top:7%; left:50%; transform:translateX(-50%); width:56%; height:38%; object-fit:contain; background:#000; z-index:30; border:3px solid #ffff00;"></video>
+    <video id="tetoVideo" preload="auto" playsinline style="display:none; position:absolute; top:7%; left:50%; transform:translateX(-50%); width:56%; height:38%; object-fit:contain; background:#000; z-index:30; border:3px solid #ff3366;"></video>
 
     <!-- Touch Controls for Mobile / Tablet -->
     <div id="touch-controls">
@@ -213,7 +213,7 @@
 
     // --- ENDING CUTSCENE VIDEOS (Exact case-sensitive filenames for GitHub Pages!) ---
     videos: {
-      victory: 'naear-2.mp4',
+      victory: 'naear.mp4',
       tetoEnding: 'naearg.mp4'
     },
 
@@ -298,25 +298,49 @@
   if (victoryVideoEl && GAME_CONFIG.videos.victory) victoryVideoEl.src = GAME_CONFIG.videos.victory;
   if (tetoVideoEl && GAME_CONFIG.videos.tetoEnding) tetoVideoEl.src = GAME_CONFIG.videos.tetoEnding;
 
+  let activeEndingVideo = null;
+  let endingStartedAt = 0;
+
+  function redirectBackToWebsite() {
+    if (GAME_CONFIG.returnWebsiteUrl) {
+      window.location.href = GAME_CONFIG.returnWebsiteUrl;
+    } else {
+      resetGame(false);
+    }
+  }
+
   function showEndingVideo(type) {
     hideEndingVideos();
     const vid = type === 'teto' ? tetoVideoEl : victoryVideoEl;
     if (!vid || !vid.getAttribute('src')) return;
 
+    activeEndingVideo = vid;
+    endingStartedAt = performance.now();
     vid.style.display = 'block';
     vid.muted = sfx.muted;
     vid.currentTime = 0;
-    const playPromise = vid.play();
-    if (playPromise !== undefined) {
-      playPromise.catch(() => {
-        // Browser blocked unmuted autoplay after setTimeout: play muted and allow click to unmute
-        vid.muted = true;
-        vid.play().catch(() => {});
-      });
+
+    const startPlayback = () => {
+      const playPromise = vid.play();
+      if (playPromise !== undefined) {
+        playPromise.catch(() => {
+          // Browser blocked unmuted autoplay: play muted and allow click to unmute
+          vid.muted = true;
+          vid.play().catch(() => {});
+        });
+      }
+    };
+
+    if (vid.readyState >= 2) {
+      startPlayback();
+    } else {
+      vid.addEventListener('loadeddata', startPlayback, { once: true });
+      vid.load();
     }
   }
 
   function hideEndingVideos() {
+    activeEndingVideo = null;
     if (victoryVideoEl) {
       victoryVideoEl.pause();
       victoryVideoEl.style.display = 'none';
@@ -336,9 +360,12 @@
     });
     // Redirect back to the website automatically when the ending cutscene finishes
     vid.addEventListener('ended', () => {
-      if (GAME_CONFIG.returnWebsiteUrl) {
-        window.location.href = GAME_CONFIG.returnWebsiteUrl;
-      }
+      redirectBackToWebsite();
+    });
+    // If video file fails to load, hide empty black box so fallback ending image shows instead
+    vid.addEventListener('error', () => {
+      vid.style.display = 'none';
+      if (activeEndingVideo === vid) activeEndingVideo = null;
     });
   });
 
@@ -1801,10 +1828,11 @@
           game.postTextCallback = null;
           cb();
         } else if (game.state === 'VICTORY' || game.state === 'TETO_VICTORY') {
-          if (GAME_CONFIG.returnWebsiteUrl) {
-            window.location.href = GAME_CONFIG.returnWebsiteUrl;
-          } else {
-            resetGame(false);
+          // Wait for the cutscene video to finish playing before redirecting
+          const videoPlaying = activeEndingVideo && !activeEndingVideo.ended && !activeEndingVideo.error && activeEndingVideo.style.display !== 'none';
+          const gracePassed = (performance.now() - endingStartedAt) > 1200;
+          if (!videoPlaying && gracePassed) {
+            redirectBackToWebsite();
           }
         }
       }
