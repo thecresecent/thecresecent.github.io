@@ -220,53 +220,6 @@
       border-bottom: 1px solid #21262d; font-size: 0.88rem;
     }
     .activity-time { color: #484f58; font-size: 0.8rem; }
-    .teto-btn {
-      background: #9b2c5a; border: none; color: white;
-      padding: 12px 20px; border-radius: 10px; cursor: pointer;
-      font-size: 1rem; margin-top: 12px; display: flex; align-items: center; gap: 10px;
-    }
-    .teto-btn img { width: 42px; height: 42px; border-radius: 8px; object-fit: cover; }
-
-    /* BOSS FIGHT */
-    #boss-fight {
-      display: none; position: fixed; inset: 0; background: #000;
-      z-index: 10000; color: white; font-family: 'Courier New', monospace;
-      flex-direction: column; align-items: center; justify-content: center;
-    }
-    #boss-canvas {
-      width: 100%; max-width: 720px; aspect-ratio: 4/3;
-      background: #0a0a12; border: 4px solid #fff; image-rendering: pixelated;
-    }
-    #boss-ui {
-      width: 100%; max-width: 720px; margin-top: 12px;
-      display: flex; flex-direction: column; align-items: center; gap: 10px;
-    }
-    #boss-dialogue {
-      background: #111; border: 3px solid #fff; padding: 10px 16px;
-      min-height: 48px; width: 100%; text-align: center; font-size: 1.05rem;
-    }
-    #boss-menu {
-      display: flex; gap: 14px; flex-wrap: wrap; justify-content: center;
-    }
-    .boss-btn {
-      background: #000; border: 3px solid #fff; color: #fff;
-      padding: 10px 20px; font-size: 1.05rem; cursor: pointer;
-      font-family: 'Courier New', monospace;
-    }
-    .boss-btn:hover { background: #fff; color: #000; }
-    .boss-btn:disabled { opacity: 0.4; pointer-events: none; }
-    #sub-menu {
-      display: none; gap: 12px; margin-top: 6px; flex-wrap: wrap; justify-content: center;
-    }
-
-    /* Fullscreen ending */
-    #ending-overlay {
-      display: none; position: fixed; inset: 0; background: #000;
-      z-index: 50000; justify-content: center; align-items: center;
-    }
-    #ending-overlay video {
-      width: 100%; height: 100%; object-fit: cover;
-    }
   </style>
 </head>
 <body>
@@ -370,7 +323,6 @@
       <div class="secret-badge">Secure Session Active</div>
       <h1>Welcome back, Anas</h1>
       <p class="secret-subtitle">Authenticated • Session started <span id="session-time">just now</span></p>
-
       <div class="secret-grid">
         <div class="secret-card">
           <h3>Session Info</h3>
@@ -387,19 +339,9 @@
           <button class="secret-btn" onclick="openSecurity()">Security Settings</button>
         </div>
       </div>
-
       <div class="secret-card">
         <h3>Recent Activity</h3>
         <div id="activity-log"></div>
-      </div>
-
-      <div class="secret-card" style="margin-top:20px;">
-        <h3>Strange Button</h3>
-        <button class="teto-btn" id="teto-unlock-btn" onclick="unlockTeto()">
-          <img src="teto-no.bg.png" alt="teto" onerror="this.style.display='none'">
-          ???
-        </button>
-        <p id="teto-msg" style="margin-top:12px; color:#ff9ecb; display:none;">what does ts even do?? 😏😏🤔</p>
       </div>
     </div>
   </div>
@@ -407,21 +349,6 @@
   <!-- JUMPSCARE -->
   <div id="jumpscare">
     <img id="jumpscare-img" src="" alt="jumpscare">
-  </div>
-
-  <!-- BOSS FIGHT -->
-  <div id="boss-fight">
-    <canvas id="boss-canvas" width="640" height="480"></canvas>
-    <div id="boss-ui">
-      <div id="boss-dialogue">nahhh tryna look through my dms right cuh?</div>
-      <div id="boss-menu"></div>
-      <div id="sub-menu"></div>
-    </div>
-  </div>
-
-  <!-- FULLSCREEN ENDING -->
-  <div id="ending-overlay">
-    <video id="ending-video" autoplay></video>
   </div>
 
   <!-- LIGHTBOX -->
@@ -433,13 +360,11 @@
   </div>
 
   <script>
-    // GLOBAL STATE
-    let tetoUnlocked = false;
-    let hashirClicks = 0;
+    // GLOBAL
     let usedJumpscares = [];
     let currentJumpscareAudio = null;
 
-    // PASSWORD + SECRET
+    // PASSWORD
     document.getElementById('enter-btn').addEventListener('click', checkPassword);
     document.getElementById('password-input').addEventListener('keydown', e => {
       if (e.key === 'Enter') checkPassword();
@@ -480,13 +405,6 @@
       logActivity("Opened Security Settings");
       const email = prompt("Current: islam.anas1966@gmail.com\nNew email:", "islam.anas1966@gmail.com");
       if (email) logActivity("Email changed to " + email);
-    }
-
-    function unlockTeto() {
-      tetoUnlocked = true;
-      document.getElementById('teto-msg').style.display = 'block';
-      logActivity("Unlocked Teto");
-      alert("Teto attack unlocked for the boss fight");
     }
 
     // LOADING + EASTER EGGS
@@ -590,7 +508,7 @@
       }
     }
 
-    // JUMPSCARES + ESCALATION
+    // JUMPSCARE
     const jumpscarePool = [
       { src: "hohoho.png", isHashir: true },
       { src: "hohoho2.png", isHashir: false },
@@ -605,45 +523,45 @@
         usedJumpscares = [];
         available = jumpscarePool;
       }
-      const selected = available[Math.floor(Math.random()*available.length)];
+      const selected = available[Math.floor(Math.random() * available.length)];
       usedJumpscares.push(selected.src);
 
       const sc = document.getElementById('jumpscare');
       const img = document.getElementById('jumpscare-img');
       img.src = selected.src;
-
-      img.onclick = () => {
-        if (!selected.isHashir) return;
-        hashirClicks++;
-        if (hashirClicks === 1) {
-          img.src = "Possessed Red-Eyed Stare.webp";
-          const a = new Audio("mommy-asmr.mp3");
-          a.volume = 0.9;
-          a.play().catch(()=>{});
-          a.onended = () => {
-            img.src = "domain expansion (b4 bossfight).png";
-            const tenkai = new Audio("ryouiki-tenkai.mp3");
-            tenkai.volume = 0.9;
-            tenkai.play().catch(()=>{});
-            tenkai.onended = () => {
-              sc.style.display = 'none';
-              startBossFight();
-            };
-          };
-        }
-      };
-
-      if (currentJumpscareAudio) currentJumpscareAudio.pause();
-      sc.style.display = 'flex';
+      img.onclick = null;
 
       if (selected.isHashir) {
+        // Play Hava Nagila when jumpscare appears
+        if (currentJumpscareAudio) currentJumpscareAudio.pause();
         currentJumpscareAudio = new Audio("Hava Nagila Original.mp3");
         currentJumpscareAudio.volume = 0.8;
-        currentJumpscareAudio.play().catch(()=>{});
+        currentJumpscareAudio.play().catch(() => {});
+
+        // When clicked → play ryoki tenkai then go to bossfight
+        img.onclick = () => {
+          if (currentJumpscareAudio) {
+            currentJumpscareAudio.pause();
+            currentJumpscareAudio = null;
+          }
+
+          const tenkai = new Audio("ryouiki-tenkai.mp3");
+          tenkai.volume = 0.9;
+          tenkai.play().catch(() => {});
+
+          // Wait a short moment then redirect
+          setTimeout(() => {
+            window.location.href = "bossfight.html";
+          }, 800);
+        };
       } else {
-        new Audio("vine-boom.mp3").play().catch(()=>{});
-        setTimeout(() => sc.style.display = 'none', 1500);
+        new Audio("vine-boom.mp3").play().catch(() => {});
+        setTimeout(() => {
+          sc.style.display = 'none';
+        }, 1600);
       }
+
+      sc.style.display = 'flex';
     }
 
     function handleImageClick(i) {
@@ -745,476 +663,6 @@
         document.getElementById('lightbox').style.display = 'none';
       }
     });
-
-    // ============================================================
-    // EXPANDED BOSS FIGHT
-    // ============================================================
-    const Boss = (function() {
-      const canvas = document.getElementById('boss-canvas');
-      const ctx = canvas.getContext('2d');
-      const menuEl = document.getElementById('boss-menu');
-      const subMenuEl = document.getElementById('sub-menu');
-      const dialogueEl = document.getElementById('boss-dialogue');
-
-      const BOX = { x: 180, y: 210, w: 280, h: 180 };
-      const S = 14;
-
-      let active = false;
-      let state = 'menu';
-      let playerHP = 92;
-      let maxHP = 92;
-      let attackCount = 0;
-      let mercyCount = 0;
-      let naan = 6;
-      let kebab = 2;
-      let isBlue = false;
-      let invFrames = 0;
-      let soul = { x: 0, y: 0, vy: 0 };
-      let objects = [];
-      let platforms = [];
-      let turnTimer = 0;
-      let spawnTimer = 0;
-      let keys = {};
-      let aimBar = { pos: 0.5, dir: 1, active: false };
-      let turn = 0;
-      let music = null;
-      let animId = null;
-      let lastTime = 0;
-      let currentPattern = 0;
-
-      const quotes = [
-        "nahhh tryna look through my dms right cuh?",
-        "you're gonna have a bad time.",
-        "heh... interesting.",
-        "keep dodging then.",
-        "you really thought that would work?",
-        "get dunked on.",
-        "don't you have anything better to do?",
-        "still going? cute.",
-        "i'm getting tired of this.",
-        "you can't win."
-      ];
-
-      const dodgeLines = ["(dodged)", "miss.", "too slow.", "nice try."];
-
-      function centreSoul() {
-        soul.x = BOX.x + BOX.w / 2 - S / 2;
-        soul.y = BOX.y + BOX.h / 2 - S / 2;
-        soul.vy = 0;
-      }
-
-      function say(text) {
-        dialogueEl.textContent = text;
-      }
-
-      function clearMenus() {
-        menuEl.innerHTML = '';
-        subMenuEl.innerHTML = '';
-        subMenuEl.style.display = 'none';
-      }
-
-      function makeButton(label, callback, disabled = false) {
-        const btn = document.createElement('button');
-        btn.className = 'boss-btn';
-        btn.textContent = label;
-        btn.disabled = disabled;
-        btn.onclick = callback;
-        return btn;
-      }
-
-      function showMainMenu() {
-        clearMenus();
-        if (state !== 'menu') return;
-
-        menuEl.appendChild(makeButton('FIGHT', () => {
-          clearMenus();
-          state = 'aim';
-          aimBar.pos = 0.5;
-          aimBar.dir = 1;
-          aimBar.active = true;
-          say("* You prepare to attack.");
-        }));
-
-        menuEl.appendChild(makeButton('ITEM', () => {
-          clearMenus();
-          subMenuEl.style.display = 'flex';
-          subMenuEl.appendChild(makeButton(`Naan  +40 HP  ×${naan}`, () => useItem('naan'), naan <= 0));
-          subMenuEl.appendChild(makeButton(`Kebab FULL HP  ×${kebab}`, () => useItem('kebab'), kebab <= 0));
-          subMenuEl.appendChild(makeButton('← Back', showMainMenu));
-        }));
-
-        menuEl.appendChild(makeButton('MERCY', useMercy));
-
-        if (tetoUnlocked) {
-          menuEl.appendChild(makeButton('★ TETO ★', () => {
-            clearMenus();
-            say("TETO OUT!!!");
-            setTimeout(() => endFight(true, true), 1000);
-          }));
-        }
-      }
-
-      function performAttack() {
-        attackCount++;
-        if (attackCount <= 20) {
-          const line = dodgeLines[Math.floor(Math.random() * dodgeLines.length)];
-          say(`* ${line}  (${attackCount}/20)`);
-          endPlayerTurn();
-          return;
-        }
-        say("* ...");
-        setTimeout(() => endFight(true, false), 900);
-      }
-
-      function useItem(type) {
-        clearMenus();
-        if (type === 'naan' && naan > 0) {
-          naan--;
-          playerHP = Math.min(maxHP, playerHP + 40);
-          say("* You ate the Naan. +40 HP");
-        } else if (type === 'kebab' && kebab > 0) {
-          kebab--;
-          playerHP = maxHP;
-          say("* You ate the Kebab. Full heal!");
-        }
-        endPlayerTurn();
-      }
-
-      function useMercy() {
-        clearMenus();
-        mercyCount++;
-        if (mercyCount >= 5) {
-          endFight(false, false, "i dont accept mercy/pity");
-          return;
-        }
-        const lines = ["mercy? nah.", "you're not getting off that easy.", "try harder.", "still no.", "last chance."];
-        say(lines[Math.min(mercyCount - 1, lines.length - 1)]);
-        endPlayerTurn();
-      }
-
-      function endPlayerTurn() {
-        state = 'wait';
-        setTimeout(startEnemyTurn, 1200);
-      }
-
-      function startEnemyTurn() {
-        if (!active) return;
-        state = 'dodge';
-        turnTimer = 0;
-        spawnTimer = 0;
-        objects = [];
-        platforms = [];
-        turn++;
-        currentPattern = Math.floor(Math.random() * 6);
-        isBlue = (currentPattern === 1 || currentPattern === 4);
-
-        if (!isBlue) centreSoul();
-        else {
-          soul.x = BOX.x + 50;
-          soul.y = BOX.y + BOX.h - S - 6;
-          soul.vy = 0;
-        }
-
-        say(quotes[Math.min(turn - 1, quotes.length - 1)] || quotes[Math.floor(Math.random() * quotes.length)]);
-      }
-
-      function spawnPattern(dt) {
-        if (spawnTimer > 0) {
-          spawnTimer -= dt;
-          return;
-        }
-        const speed = 0.9 + turn * 0.05;
-
-        switch (currentPattern) {
-          case 0:
-            spawnTimer = 0.28 / speed;
-            objects.push({ type: 'bone', x: BOX.x + 20 + Math.random() * (BOX.w - 50), y: BOX.y - 70, w: 16, h: 75, vy: 185 * speed });
-            break;
-          case 1:
-            spawnTimer = 0.85 / speed;
-            if (Math.random() < 0.45) {
-              platforms.push({ x: BOX.x + 30 + Math.random() * 120, y: BOX.y + 70 + Math.random() * 60, w: 80, h: 11, life: 4.0 });
-            }
-            objects.push({ type: 'bone', x: BOX.x + BOX.w + 20, y: BOX.y + BOX.h - 45, w: 15, h: 40, vx: -155 * speed });
-            break;
-          case 2:
-            spawnTimer = 0.48 / speed;
-            const fromLeft = Math.random() < 0.5;
-            objects.push({ type: 'bone', x: fromLeft ? BOX.x - 55 : BOX.x + BOX.w + 30, y: BOX.y + 25 + Math.random() * (BOX.h - 90), w: 18, h: 55, vx: fromLeft ? 145 * speed : -145 * speed });
-            break;
-          case 3:
-            spawnTimer = 1.3 / speed;
-            const side = Math.floor(Math.random() * 4);
-            let bx, by;
-            if (side === 0) { bx = BOX.x - 50; by = BOX.y + Math.random() * BOX.h; }
-            if (side === 1) { bx = BOX.x + BOX.w + 50; by = BOX.y + Math.random() * BOX.h; }
-            if (side === 2) { bx = BOX.x + Math.random() * BOX.w; by = BOX.y - 50; }
-            if (side === 3) { bx = BOX.x + Math.random() * BOX.w; by = BOX.y + BOX.h + 50; }
-            objects.push({ type: 'blaster', x: bx, y: by, t: 0, charge: 0.75, fire: 0.4 });
-            break;
-          case 4:
-            spawnTimer = 0.6 / speed;
-            objects.push({ type: 'bone', x: BOX.x + 15 + Math.random() * (BOX.w - 45), y: BOX.y - 55, w: 15, h: 65, vy: 170 * speed });
-            break;
-          case 5:
-            spawnTimer = 0.22 / speed;
-            objects.push({ type: 'bone', x: BOX.x + 25 + Math.random() * (BOX.w - 60), y: BOX.y - 80, w: 14, h: 80, vy: 210 * speed });
-            break;
-        }
-      }
-
-      function update(dt) {
-        if (invFrames > 0) invFrames -= dt;
-
-        if (state === 'aim' && aimBar.active) {
-          aimBar.pos += aimBar.dir * dt * 1.7;
-          if (aimBar.pos >= 1) { aimBar.pos = 1; aimBar.dir = -1; }
-          if (aimBar.pos <= 0) { aimBar.pos = 0; aimBar.dir = 1; }
-        }
-
-        if (state === 'dodge') {
-          turnTimer += dt;
-          spawnTimer -= dt;
-
-          const moveSpeed = 175 * dt;
-          if (keys['a'] || keys['arrowleft'])  soul.x -= moveSpeed;
-          if (keys['d'] || keys['arrowright']) soul.x += moveSpeed;
-
-          if (isBlue) {
-            const groundY = BOX.y + BOX.h - S;
-            soul.vy += 850 * dt;
-            if ((keys['w'] || keys['arrowup'] || keys[' ']) && soul.y >= groundY - 5) {
-              soul.vy = -360;
-            }
-            for (const p of platforms) {
-              if (soul.vy > 0 && soul.x + S > p.x && soul.x < p.x + p.w && soul.y + S >= p.y && soul.y + S <= p.y + 14) {
-                soul.y = p.y - S;
-                soul.vy = 0;
-                if (keys['w'] || keys['arrowup'] || keys[' ']) soul.vy = -360;
-              }
-              p.life -= dt;
-            }
-            platforms = platforms.filter(p => p.life > 0);
-            soul.y += soul.vy * dt;
-            if (soul.y > groundY) { soul.y = groundY; soul.vy = 0; }
-          } else {
-            if (keys['w'] || keys['arrowup']) soul.y -= moveSpeed;
-            if (keys['s'] || keys['arrowdown']) soul.y += moveSpeed;
-          }
-
-          soul.x = Math.max(BOX.x + 3, Math.min(BOX.x + BOX.w - S - 3, soul.x));
-          soul.y = Math.max(BOX.y + 3, Math.min(BOX.y + BOX.h - S - 3, soul.y));
-
-          spawnPattern(dt);
-
-          const soulRect = { x: soul.x + 2, y: soul.y + 2, w: S - 4, h: S - 4 };
-          for (const obj of objects) {
-            if (obj.type === 'bone') {
-              if (obj.vy) obj.y += obj.vy * dt;
-              if (obj.vx) obj.x += obj.vx * dt;
-              if (rectsOverlap(soulRect, obj)) damage(7);
-            }
-            if (obj.type === 'blaster') {
-              obj.t += dt;
-              if (obj.t > obj.charge && obj.t < obj.charge + obj.fire) {
-                const dx = Math.abs((soul.x + S/2) - obj.x);
-                const dy = Math.abs((soul.y + S/2) - obj.y);
-                if (dx < 28 || dy < 28) damage(9);
-              }
-            }
-          }
-
-          objects = objects.filter(o => {
-            if (o.type === 'bone' && (o.y > 550 || o.x < -80 || o.x > 720)) return false;
-            if (o.type === 'blaster' && o.t > o.charge + o.fire + 0.25) return false;
-            return true;
-          });
-
-          if (turnTimer > 6.8) {
-            state = 'menu';
-            isBlue = false;
-            objects = [];
-            platforms = [];
-            centreSoul();
-            say("* Your turn.");
-            showMainMenu();
-          }
-        }
-      }
-
-      function damage(amount) {
-        if (invFrames > 0) return;
-        playerHP -= amount;
-        invFrames = 0.85;
-        if (playerHP <= 0) {
-          playerHP = 0;
-          endFight(false);
-        }
-      }
-
-      function rectsOverlap(a, b) {
-        return a.x < b.x + b.w && a.x + a.w > b.x && a.y < b.y + b.h && a.y + a.h > b.y;
-      }
-
-      function draw() {
-        ctx.clearRect(0, 0, 640, 480);
-
-        ctx.fillStyle = '#ffffff';
-        ctx.font = '18px "Courier New", monospace';
-        ctx.fillText('HOHOHO   1 / 1', 230, 34);
-
-        ctx.fillStyle = '#e8e8e8';
-        ctx.fillRect(275, 50, 90, 105);
-        ctx.fillStyle = '#111';
-        ctx.fillRect(292, 72, 13, 13);
-        ctx.fillRect(335, 72, 13, 13);
-        ctx.fillStyle = '#c00';
-        ctx.fillRect(300, 100, 40, 9);
-
-        ctx.strokeStyle = '#ffffff';
-        ctx.lineWidth = 4;
-        ctx.strokeRect(BOX.x, BOX.y, BOX.w, BOX.h);
-
-        for (const p of platforms) {
-          ctx.fillStyle = '#00cc55';
-          ctx.fillRect(p.x, p.y, p.w, p.h);
-        }
-
-        for (const o of objects) {
-          if (o.type === 'bone') {
-            ctx.fillStyle = '#dddddd';
-            ctx.fillRect(o.x, o.y, o.w, o.h);
-            ctx.fillRect(o.x - 4, o.y, o.w + 8, 7);
-            ctx.fillRect(o.x - 4, o.y + o.h - 7, o.w + 8, 7);
-          }
-          if (o.type === 'blaster') {
-            ctx.fillStyle = o.t < o.charge ? 'rgba(255,70,70,0.7)' : '#ffffff';
-            ctx.beginPath();
-            ctx.arc(o.x, o.y, 18, 0, Math.PI * 2);
-            ctx.fill();
-          }
-        }
-
-        if (state === 'aim') {
-          ctx.fillStyle = '#222';
-          ctx.fillRect(BOX.x, BOX.y + BOX.h + 18, BOX.w, 16);
-          ctx.fillStyle = '#00ff55';
-          ctx.fillRect(BOX.x + BOX.w * 0.33, BOX.y + BOX.h + 18, BOX.w * 0.34, 16);
-          ctx.fillStyle = '#ffffff';
-          ctx.fillRect(BOX.x + aimBar.pos * BOX.w - 3, BOX.y + BOX.h + 14, 6, 24);
-        }
-
-        ctx.globalAlpha = invFrames > 0 && Math.floor(invFrames * 14) % 2 ? 0.3 : 1;
-        ctx.fillStyle = isBlue ? '#4aa3ff' : '#e63b5a';
-        ctx.fillRect(soul.x, soul.y, S, S);
-        ctx.globalAlpha = 1;
-
-        ctx.fillStyle = '#ffffff';
-        ctx.font = '13px "Courier New"';
-        ctx.fillText('YOU', 28, 462);
-        ctx.fillStyle = '#333';
-        ctx.fillRect(65, 450, 160, 15);
-        ctx.fillStyle = '#00ff55';
-        ctx.fillRect(65, 450, 160 * (playerHP / maxHP), 15);
-        ctx.fillStyle = '#ffffff';
-        ctx.fillText(Math.max(0, Math.floor(playerHP)) + ' / ' + maxHP, 235, 462);
-      }
-
-      function loop(timestamp) {
-        if (!active) return;
-        const dt = Math.min(0.05, (timestamp - lastTime) / 1000 || 0);
-        lastTime = timestamp;
-        update(dt);
-        draw();
-        animId = requestAnimationFrame(loop);
-      }
-
-      function start() {
-        if (/Mobi|Android|iPhone|iPad/i.test(navigator.userAgent)) {
-          alert("this easter egg isnt available on mobile because budget cuts");
-          return;
-        }
-
-        active = true;
-        document.getElementById('boss-fight').style.display = 'flex';
-
-        playerHP = 92;
-        attackCount = 0;
-        mercyCount = 0;
-        naan = 6;
-        kebab = 2;
-        isBlue = false;
-        invFrames = 0;
-        objects = [];
-        platforms = [];
-        turn = 0;
-        centreSoul();
-        say("nahhh tryna look through my dms right cuh?");
-        state = 'menu';
-        showMainMenu();
-
-        try {
-          music = new Audio("Hava Nagila Original.mp3");
-          music.loop = true;
-          music.volume = 0.45;
-          music.play().catch(()=>{});
-        } catch(e) {}
-
-        window.addEventListener('keydown', onKeyDown);
-        window.addEventListener('keyup', onKeyUp);
-
-        lastTime = performance.now();
-        animId = requestAnimationFrame(loop);
-      }
-
-      function endFight(won, usedTeto = false, customMsg = null) {
-        active = false;
-        if (animId) cancelAnimationFrame(animId);
-        if (music) { music.pause(); music = null; }
-        window.removeEventListener('keydown', onKeyDown);
-        window.removeEventListener('keyup', onKeyUp);
-        document.getElementById('boss-fight').style.display = 'none';
-
-        if (!won) {
-          document.getElementById('password-screen').style.display = 'flex';
-          const err = document.getElementById('error-msg');
-          err.style.display = 'block';
-          err.textContent = customMsg || "imagine losing, get rekt 😏🥀";
-          return;
-        }
-
-        const overlay = document.getElementById('ending-overlay');
-        const video = document.getElementById('ending-video');
-        overlay.style.display = 'flex';
-        video.src = usedTeto ? "ending 2.mp4" : "ending 1.mp4";
-        video.play().catch(()=>{});
-        video.onended = () => {
-          overlay.style.display = 'none';
-          document.getElementById('password-screen').style.display = 'flex';
-        };
-      }
-
-      function onKeyDown(e) {
-        keys[e.key.toLowerCase()] = true;
-        if (['arrowup','arrowdown','arrowleft','arrowright',' '].includes(e.key.toLowerCase())) {
-          e.preventDefault();
-        }
-        if (state === 'aim' && (e.key === ' ' || e.key === 'z' || e.key === 'Enter')) {
-          aimBar.active = false;
-          state = 'wait';
-          performAttack();
-        }
-      }
-      function onKeyUp(e) {
-        keys[e.key.toLowerCase()] = false;
-      }
-
-      return { start };
-    })();
-
-    function startBossFight() {
-      Boss.start();
-    }
   </script>
 </body>
 </html>
