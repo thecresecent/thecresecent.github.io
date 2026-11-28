@@ -538,7 +538,7 @@
         currentJumpscareAudio.volume = 0.8;
         currentJumpscareAudio.play().catch(() => {});
 
-        // When clicked → play ryoki tenkai then go to bossfight
+        // When clicked → play ryoki tenkai then go to bossfight (longer delay)
         img.onclick = () => {
           if (currentJumpscareAudio) {
             currentJumpscareAudio.pause();
@@ -549,10 +549,10 @@
           tenkai.volume = 0.9;
           tenkai.play().catch(() => {});
 
-          // Wait a short moment then redirect
+          // Longer delay so the audio can play fully
           setTimeout(() => {
             window.location.href = "bossfight.html";
-          }, 800);
+          }, 5500);
         };
       } else {
         new Audio("vine-boom.mp3").play().catch(() => {});
