@@ -154,8 +154,8 @@
     <canvas id="gameCanvas" width="800" height="600"></canvas>
 
     <!-- Ending Videos (hidden until victory) - positioned over the boss area -->
-    <video id="victoryVideo" src="naear-2.mp4" playsinline style="display:none; position:absolute; top:8%; left:50%; transform:translateX(-50%); width:55%; max-height:42%; object-fit:contain; background:#000; z-index:30; border:3px solid #ffff00;"></video>
-    <video id="tetoVideo" src="naearg.mp4" playsinline style="display:none; position:absolute; top:8%; left:50%; transform:translateX(-50%); width:55%; max-height:42%; object-fit:contain; background:#000; z-index:30; border:3px solid #ff3366;"></video>
+    <video id="victoryVideo" preload="auto" playsinline style="display:none; position:absolute; top:8%; left:50%; transform:translateX(-50%); width:55%; max-height:42%; object-fit:contain; background:#000; z-index:30; border:3px solid #ffff00;"></video>
+    <video id="tetoVideo" preload="auto" playsinline style="display:none; position:absolute; top:8%; left:50%; transform:translateX(-50%); width:55%; max-height:42%; object-fit:contain; background:#000; z-index:30; border:3px solid #ff3366;"></video>
 
     <!-- Touch Controls for Mobile / Tablet -->
     <div id="touch-controls">
@@ -180,8 +180,9 @@
   // 0. EASY CODE CONFIGURATION (EDIT THEME, PNGs, DIALOGUE, ITEMS & ENDINGS!)
   // =========================================================================
   const GAME_CONFIG = {
-    bossName: 'Sans',
-    playerName: 'CHARA',
+    bossName: 'Hashir',
+    playerName: 'Mike OXlong',
+    playerTitle: 'LVL 99 MAFIA BOSS',
 
     // --- THEME COLORS ---
     theme: {
@@ -207,6 +208,12 @@
       victory: 'victory-frame.png',                   // Standard victory ending image
       tetoEnding: 'teto-ending-frame.png',            // Special TETO button ending image
       gameOver: ''       // Game over image
+    },
+
+    // --- ENDING CUTSCENE VIDEOS (Exact case-sensitive filenames for GitHub Pages!) ---
+    videos: {
+      victory: 'naear-2.mp4',
+      tetoEnding: 'naearg.mp4'
     },
 
     // --- EDITABLE DIALOGUE ---
@@ -260,12 +267,12 @@
   function loadConfiguredImage(src) {
     if (!src) return null;
     const img = new Image();
-    img.src = src;
+    img.hasError = false;
+    img.onerror = () => {
+      img.hasError = true;
+    };
+    img.src = encodeURI(src);
     return img;
-  }
-
-  function isImgReady(img) {
-    return img && img.complete && img.naturalWidth > 0;
   }
 
   const loadedImages = {
@@ -280,17 +287,31 @@
     gameOver: loadConfiguredImage(GAME_CONFIG.images.gameOver)
   };
 
-  // Simple video helpers for endings
+  function isImgReady(img) {
+    return img && !img.hasError && img.complete && img.naturalWidth > 0 && img.naturalHeight > 0;
+  }
+
+  // Simple video helpers for endings (GitHub Pages & browser autoplay-safe)
   const victoryVideoEl = document.getElementById('victoryVideo');
   const tetoVideoEl = document.getElementById('tetoVideo');
+  if (victoryVideoEl && GAME_CONFIG.videos.victory) victoryVideoEl.src = GAME_CONFIG.videos.victory;
+  if (tetoVideoEl && GAME_CONFIG.videos.tetoEnding) tetoVideoEl.src = GAME_CONFIG.videos.tetoEnding;
 
   function showEndingVideo(type) {
     hideEndingVideos();
     const vid = type === 'teto' ? tetoVideoEl : victoryVideoEl;
-    if (vid) {
-      vid.style.display = 'block';
-      vid.currentTime = 0;
-      vid.play().catch(() => {});
+    if (!vid || !vid.getAttribute('src')) return;
+
+    vid.style.display = 'block';
+    vid.muted = sfx.muted;
+    vid.currentTime = 0;
+    const playPromise = vid.play();
+    if (playPromise !== undefined) {
+      playPromise.catch(() => {
+        // Browser blocked unmuted autoplay after setTimeout: play muted and allow click to unmute
+        vid.muted = true;
+        vid.play().catch(() => {});
+      });
     }
   }
 
@@ -304,6 +325,15 @@
       tetoVideoEl.style.display = 'none';
     }
   }
+
+  // Clicking an ending video unmutes/replays it if browser blocked audio
+  [victoryVideoEl, tetoVideoEl].forEach((vid) => {
+    if (!vid) return;
+    vid.addEventListener('click', () => {
+      if (vid.muted && !sfx.muted) vid.muted = false;
+      if (vid.paused) vid.play().catch(() => {});
+    });
+  });
 
   // =========================================================================
   // 1. PROCEDURAL WEB AUDIO ENGINE (SFX + MEGALOVANIA CHIPTUNE SYNTH)
@@ -654,9 +684,11 @@
 
   function drawSoul(cx, cy, color = '#ff0000', scale = 1.15) {
     const isBlue = color === '#003cff';
-    const customImg = isBlue ? (loadedImages.soulBlue || loadedImages.soulRed) : loadedImages.soulRed;
+    const customImg = isBlue
+      ? (isImgReady(loadedImages.soulBlue) ? loadedImages.soulBlue : loadedImages.soulRed)
+      : loadedImages.soulRed;
     if (isImgReady(customImg)) {
-      const size = 22;
+      const size = 24;
       ctx.drawImage(customImg, Math.round(cx - size / 2), Math.round(cy - size / 2), size, size);
       return;
     }
@@ -1569,6 +1601,10 @@
       game.sans.eyeState = 'closed';
       game.screenShake = 14;
       game.flashAlpha = 1.0;
+      // Prime video inside user gesture so GitHub/mobile browsers allow playback
+      if (victoryVideoEl) {
+        victoryVideoEl.load();
+      }
       setTimeout(() => {
         game.sans.speech = "...\n...\n...so...\nguess that's it, huh?";
         sfx.sansVoice();
@@ -1578,7 +1614,7 @@
           startTypewriter("* ...", () => {
             game.state = 'VICTORY';
             showEndingVideo('victory');
-            startTypewriter(GAME_CONFIG.victoryEndingText);
+            startTypewriter(GAME_CONFIG.dialogue.victoryEndingText);
           });
         });
       }, 900);
@@ -1612,6 +1648,11 @@
     game.sans.sweat = true;
     game.screenShake = 18;
     game.flashAlpha = 1.0;
+
+    // Unlock video playback immediately inside the click/key gesture
+    if (tetoVideoEl) {
+      tetoVideoEl.load();
+    }
 
     setTimeout(() => {
       game.sans.speech = GAME_CONFIG.dialogue.tetoBossSpeech;
@@ -2358,16 +2399,16 @@
     const th = GAME_CONFIG.theme;
     const y = 434;
     ctx.fillStyle = th.textColor;
-    ctx.font = '15px "Press Start 2P", monospace';
-    ctx.fillText(`${GAME_CONFIG.playerName}   LV 19`, 110, y);
-
     ctx.font = '11px "Press Start 2P", monospace';
-    ctx.fillText('HP', 345, y - 2);
+    ctx.fillText(`${GAME_CONFIG.playerName}  ${GAME_CONFIG.playerTitle}`, 110, y - 2);
+
+    ctx.font = '10px "Press Start 2P", monospace';
+    ctx.fillText('HP', 442, y - 2);
 
     // HP Bar
-    const barX = 378;
+    const barX = 468;
     const barY = y - 16;
-    const barW = 110;
+    const barW = 90;
     const barH = 20;
 
     // Missing HP
@@ -2388,12 +2429,12 @@
 
     // KR Label & Numeric HP
     ctx.fillStyle = game.kr > 0 ? th.krColor : th.textColor;
-    ctx.font = '13px "Press Start 2P", monospace';
-    ctx.fillText('KR', barX + barW + 12, y - 1);
+    ctx.font = '11px "Press Start 2P", monospace';
+    ctx.fillText('KR', barX + barW + 8, y - 2);
 
-    ctx.font = '15px "Press Start 2P", monospace';
-    const hpStr = `${String(game.hp).padStart(2, '0')} / ${game.maxHp}`;
-    ctx.fillText(hpStr, barX + barW + 52, y);
+    ctx.font = '12px "Press Start 2P", monospace';
+    const hpStr = `${String(game.hp).padStart(2, '0')}/${game.maxHp}`;
+    ctx.fillText(hpStr, barX + barW + 38, y - 2);
   }
 
   function renderActionButtons() {
