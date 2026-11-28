@@ -2172,14 +2172,26 @@
       s.x = b.x + b.w - pad;
       if (s.mode === 'BLUE' && s.gravityDir === 'RIGHT') { s.vx = 0; s.grounded = true; }
     }
+    if (s.y < b.y + pad) {
+      s.y = b.y + pad;
+      if (s.mode === 'BLUE' && s.gravityDir === 'UP') { s.vy = 0; s.grounded = true; }
+    }
+    if (s.y > b.y + b.h - pad) {
+      s.y = b.y + b.h - pad;
+      if (s.mode === 'BLUE' && s.gravityDir === 'DOWN') { s.vy = 0; s.grounded = true; }
+    }
+  }
+
+  function updateEntities(dt) {
+    const s = game.soul;
+
     // 1. Green / Fragile Moving Platforms
     for (let i = game.platforms.length - 1; i >= 0; i--) {
       const p = game.platforms[i];
-      if (!p) continue;
       p.x += p.vx * dt;
       p.life -= dt;
 
-      if (p.triggered && p.fragile) {
+      if (p.fragile && p.triggered) {
         p.breakTimer -= dt;
         if (p.breakTimer <= 0) {
           sfx.slam();
@@ -2192,19 +2204,20 @@
         game.platforms.splice(i, 1);
         continue;
       }
-      // Landing check (only when falling downward)
+
+      // Platform landing check (when BLUE soul falls downward onto platform)
       if (s.mode === 'BLUE' && s.gravityDir === 'DOWN' && s.vy >= 0) {
-        const soulBottom = s.y + s.radius;
+        const footY = s.y + s.radius;
         if (
-          s.x >= p.x - 4 &&
-          s.x <= p.x + p.w + 4 &&
-          soulBottom >= p.y &&
-          soulBottom <= p.y + 12
+          s.x + s.radius * 0.6 > p.x &&
+          s.x - s.radius * 0.6 < p.x + p.w &&
+          footY >= p.y &&
+          footY <= p.y + p.h + 10
         ) {
           s.y = p.y - s.radius;
           s.vy = 0;
           s.grounded = true;
-          s.x += p.vx * dt; // Carry player horizontally
+          s.x += p.vx * dt;
           if (p.fragile && !p.triggered) {
             p.triggered = true;
           }
@@ -2212,57 +2225,51 @@
       }
     }
 
-    // 2. Warning Zones
+    // 2. Warnings
     for (let i = game.warnings.length - 1; i >= 0; i--) {
-      const w = game.warnings[i];
-      if (!w) continue;
-      w.timer -= dt;
-      if (w.timer <= 0) game.warnings.splice(i, 1);
+      game.warnings[i].timer -= dt;
+      if (game.warnings[i].timer <= 0) {
+        game.warnings.splice(i, 1);
+      }
     }
 
-    // 3. Bones
-    const soulMoved = isDown('up') || isDown('down') || isDown('left') || isDown('right') || Math.abs(s.vx) > 8 || Math.abs(s.vy) > 8;
-    const hitRadius = 4.2; // Tight inner core hitbox matching Undertale's 8x8 soul center
+    // 3. Bones (White & Cyan/Blue)
+    const isMoving = Math.abs(s.vx) > 8 || Math.abs(s.vy) > 8 || isDown('left') || isDown('right') || isDown('up') || isDown('down');
     for (let i = game.bones.length - 1; i >= 0; i--) {
       const b = game.bones[i];
-      if (!b) continue;
       b.x += b.vx * dt;
       b.y += b.vy * dt;
       b.life -= dt;
+
       if (b.life <= 0) {
         game.bones.splice(i, 1);
         continue;
       }
 
-      // Inset hitbox to match the bone shaft rather than wider flared end-caps
-      const isHoriz = b.w >= b.h;
-      const insetX = isHoriz ? 1.5 : 3.5;
-      const insetY = isHoriz ? 3.5 : 1.5;
-      const bx1 = b.x + insetX;
-      const by1 = b.y + insetY;
-      const bx2 = b.x + Math.max(insetX + 2, b.w - insetX);
-      const by2 = b.y + Math.max(insetY + 2, b.h - insetY);
+      // AABB vs Circle (generous player hitbox)
+      const hr = s.radius * 0.72;
+      const closestX = Math.max(b.x, Math.min(s.x, b.x + b.w));
+      const closestY = Math.max(b.y, Math.min(s.y, b.y + b.h));
+      const dx = s.x - closestX;
+      const dy = s.y - closestY;
 
-      if (
-        s.x + hitRadius > bx1 &&
-        s.x - hitRadius < bx2 &&
-        s.y + hitRadius > by1 &&
-        s.y - hitRadius < by2
-      ) {
-        if (b.type === 'white' || (b.type === 'blue' && soulMoved)) {
-          damagePlayer(1);
-          if (game.state !== 'ENEMY_TURN') return;
+      if (dx * dx + dy * dy < hr * hr) {
+        if (b.type === 'blue') {
+          if (isMoving) {
+            damagePlayer(GAME_CONFIG.damagePerHit);
+          }
+        } else {
+          damagePlayer(GAME_CONFIG.damagePerHit);
         }
       }
     }
 
-    // 4. Gaster Blasters
+    // 4. Gaster Blasters & Beams
     for (let i = game.blasters.length - 1; i >= 0; i--) {
       const gb = game.blasters[i];
-      if (!gb) continue;
       gb.timer += dt;
 
-      // Smoothly fly into firing position
+      // Slide smoothly into firing position
       gb.x += (gb.targetX - gb.x) * Math.min(1, dt * 12);
       gb.y += (gb.targetY - gb.y) * Math.min(1, dt * 12);
 
@@ -2271,26 +2278,27 @@
         if (gb.timer >= gb.chargeTime) {
           gb.firing = true;
           gb.timer = 0;
-          gb.beamAlpha = 1.0;
+          gb.beamAlpha = 1;
           sfx.blasterFire();
-          game.screenShake = Math.max(game.screenShake, 7);
+          game.screenShake = Math.max(game.screenShake, 6);
         }
       } else {
         gb.beamAlpha = Math.max(0, 1 - (gb.timer / gb.fireTime) * 0.65);
-        // Beam Ray-to-Point Distance Collision
-        if (gb.timer < gb.fireTime * 0.85) {
-          const dx = s.x - gb.x;
-          const dy = s.y - gb.y;
-          const cos = Math.cos(-gb.angle);
-          const sin = Math.sin(-gb.angle);
-          const localX = dx * cos - dy * sin;
-          const localY = dx * sin + dy * cos;
 
-          if (localX > 20 && localX < 960 && Math.abs(localY) < (gb.beamWidth * 0.44 + s.radius * 0.7)) {
-            damagePlayer(1);
-            if (game.state !== 'ENEMY_TURN') return;
+        // Line-segment beam collision check
+        if (gb.timer < gb.fireTime * 0.85) {
+          const cos = Math.cos(gb.angle);
+          const sin = Math.sin(gb.angle);
+          const relX = s.x - gb.x;
+          const relY = s.y - gb.y;
+          const along = relX * cos + relY * sin;
+          const perp = Math.abs(-relX * sin + relY * cos);
+
+          if (along > 16 && along < 960 && perp < (gb.beamWidth * 0.44 + s.radius * 0.65)) {
+            damagePlayer(GAME_CONFIG.damagePerHit);
           }
         }
+
         if (gb.timer >= gb.fireTime) {
           game.blasters.splice(i, 1);
         }
@@ -2302,17 +2310,18 @@
   // 8. RENDERING PIPELINE
   // =========================================================================
   function render() {
-    const th = GAME_CONFIG.theme;
     ctx.save();
-    ctx.fillStyle = th.bgColor;
-    ctx.fillRect(0, 0, W, H);
 
-    // Apply Camera Screen Shake
+    // Apply screen shake
     if (game.screenShake > 0) {
       const sx = (Math.random() - 0.5) * game.screenShake * 2;
       const sy = (Math.random() - 0.5) * game.screenShake * 2;
       ctx.translate(sx, sy);
     }
+
+    // Clear background
+    ctx.fillStyle = GAME_CONFIG.theme.bgColor;
+    ctx.fillRect(-20, -20, W + 40, H + 40);
 
     if (game.state === 'GAME_OVER') {
       renderGameOver();
@@ -2320,434 +2329,314 @@
       return;
     }
 
-    // 1. Draw Boss & Speech Bubble (or Custom Victory / Teto Ending Image)
-    const hasTetoImg = isImgReady(loadedImages.tetoEnding);
-    const hasVictoryImg = isImgReady(loadedImages.victory);
-    if (game.state === 'TETO_VICTORY' && hasTetoImg) {
-      ctx.save();
-      const vw = 560, vh = 360;
-      const vx = Math.round(W / 2 - vw / 2);
-      const vy = 28;
-      ctx.drawImage(loadedImages.tetoEnding, vx, vy, vw, vh);
-      ctx.strokeStyle = '#ff3366';
-      ctx.lineWidth = 4;
-      ctx.strokeRect(vx, vy, vw, vh);
-      ctx.restore();
-    } else if (game.state === 'VICTORY' && hasVictoryImg) {
-      ctx.save();
-      const vw = 560, vh = 360;
-      const vx = Math.round(W / 2 - vw / 2);
-      const vy = 28;
-      ctx.drawImage(loadedImages.victory, vx, vy, vw, vh);
-      ctx.strokeStyle = th.accentColor;
-      ctx.lineWidth = 4;
-      ctx.strokeRect(vx, vy, vw, vh);
-      ctx.restore();
-    } else {
-      drawSans(game.sans.x, game.sans.y, game.time, {
-        eyeState: game.sans.eyeState,
-        sweat: game.sans.sweat,
-        dodgeX: game.sans.dodgeX,
-        slashed: game.sans.slashed,
-        armRaise: game.sans.armRaise
-      });
+    // 1. Draw Boss & Speech Bubble
+    drawSans(game.sans.x, game.sans.y, game.time, {
+      eyeState: game.sans.eyeState,
+      sweat: game.sans.sweat,
+      dodgeX: game.sans.dodgeX,
+      slashed: game.sans.slashed,
+      armRaise: game.sans.armRaise
+    });
+
+    if (game.sans.speech) {
+      drawSpeechBubble(game.sans.x + game.sans.dodgeX + 82, 82, game.sans.speech);
     }
 
-    if (game.sans.speech && game.state !== 'VICTORY' && game.state !== 'TETO_VICTORY') {
-      drawSpeechBubble(game.sans.x + 88, game.sans.y - 68, game.sans.speech);
+    // 2. Ending Image Fallback (when video isn't playing)
+    if ((game.state === 'VICTORY' || game.state === 'TETO_VICTORY') && (!activeEndingVideo || activeEndingVideo.style.display === 'none')) {
+      const endImg = game.state === 'TETO_VICTORY' ? loadedImages.tetoEnding : loadedImages.victory;
+      if (isImgReady(endImg)) {
+        ctx.drawImage(endImg, 120, 22, 560, 220);
+      }
     }
 
-    // 2. Draw Battle Box
-    const b = game.box;
-    ctx.fillStyle = th.boxBgColor;
-    ctx.fillRect(b.x, b.y, b.w, b.h);
-    ctx.strokeStyle = th.boxBorderColor;
-    ctx.lineWidth = 5;
-    ctx.strokeRect(b.x, b.y, b.w, b.h);
+    // 3. Draw Battle Box
+    renderBattleBox();
 
-    // 3. Inside Battle Box Content
+    // 4. Draw Clipped Battle Contents (Text, Menus, Fight Bar, Hazards, Soul)
     ctx.save();
     ctx.beginPath();
-    ctx.rect(b.x + 2.5, b.y + 2.5, b.w - 5, b.h - 5);
+    ctx.rect(game.box.x, game.box.y, game.box.w, game.box.h);
     ctx.clip();
 
-    // Green / Fragile Moving Platforms
-    for (const p of game.platforms) {
-      let shakeX = 0;
-      if (p.fragile) {
-        if (p.triggered) {
-          shakeX = Math.sin(game.time * 65) * 3;
-          ctx.fillStyle = Math.floor(game.time * 24) % 2 === 0 ? '#ffaa00' : '#ff4444';
-        } else {
-          ctx.fillStyle = '#ffbb33'; // Amber/gold indicates breakable platform
-        }
-      } else {
-        ctx.fillStyle = '#00e640';
-      }
-      ctx.fillRect(p.x + shakeX, p.y, p.w, p.h);
-    }
-
-    // Bones
-    for (const bone of game.bones) {
-      drawBone(bone);
-    }
-
-    // Text inside Box (Dialogue or Submenus)
-    if (['INTRO_DIALOGUE', 'ENEMY_DIALOGUE', 'MERCY_TRAP', 'VICTORY', 'TETO_VICTORY'].includes(game.state) || (game.state === 'MENU' && !game.subMenu)) {
-      renderBoxText(game.displayedText, b.x + 24, b.y + 38);
-    } else if (game.state === 'SLEEP_END') {
-      renderBoxText(game.displayedText, b.x + 20, b.y + 34);
+    if (game.state === 'FIGHT_BAR') {
+      renderFightBar();
     } else if (game.state === 'MENU' && game.subMenu) {
       renderSubMenu();
-    } else if (game.state === 'FIGHT_BAR' || game.state === 'PLAYER_STRIKE') {
-      renderFightTarget();
+    } else if (['INTRO_DIALOGUE', 'ENEMY_DIALOGUE', 'MERCY_TRAP', 'VICTORY', 'TETO_VICTORY', 'SLEEP_END'].includes(game.state) || (game.state === 'MENU' && !game.subMenu)) {
+      renderDialogueText();
+    }
+
+    // Platforms, Warnings, Bones inside box
+    renderBoxEntities();
+
+    // Draw Soul inside battle box during active gameplay states
+    if (['ENEMY_TURN', 'MERCY_TRAP', 'SLEEP_END'].includes(game.state)) {
+      const soulColor = game.soul.mode === 'BLUE' ? '#003cff' : '#ff0000';
+      if (game.invulnTimer <= 0 || Math.floor(game.time * 24) % 2 === 0) {
+        drawSoul(game.soul.x, game.soul.y, soulColor);
+      }
     }
 
     ctx.restore();
 
-    // 4. Gaster Blasters (rendered on top of box borders)
+    // 5. Gaster Blasters (rendered above box borders so skulls & beams overlap cleanly)
     for (const gb of game.blasters) {
       drawGasterBlaster(gb);
     }
 
-    // 5. Player Soul
-    if (['ENEMY_TURN', 'MENU', 'MERCY_TRAP', 'SLEEP_END'].includes(game.state)) {
-      const soulColor = game.soul.mode === 'BLUE' ? '#003cff' : '#ff0000';
-      drawSoul(game.soul.x, game.soul.y, soulColor, 1.15);
-    }
-
-    // 6. Bottom Status Bar (CHARA LV 19 HP Bar + KR)
+    // 6. Status HUD (Mike OXlong, LVL 99 MAFIA BOSS, HP Bar, KR)
     renderStatusHUD();
 
-    // 7. 4 Main Action Buttons (FIGHT, ACT, ITEM, TETO)
+    // 7. Bottom 4 Action Buttons (FIGHT, ACT, ITEM, TETO)
     renderActionButtons();
 
-    // 8. Phase 2 Menu Bones over Buttons
-    for (const mb of game.menuBones) {
-      drawBone(mb);
+    // 8. Soul cursor on menus
+    if (game.state === 'MENU') {
+      drawSoul(game.soul.x, game.soul.y, '#ff0000', 1.0);
+      for (const mb of game.menuBones) {
+        drawBone(mb);
+      }
     }
 
-    // 9. Phase 2 Blackout Cut Flash
+    // 9. Screen Flash Overlay
     if (game.flashAlpha > 0) {
-      ctx.fillStyle = `rgba(0, 0, 0, ${game.flashAlpha})`;
+      ctx.fillStyle = `rgba(255, 255, 255, ${game.flashAlpha})`;
       ctx.fillRect(0, 0, W, H);
     }
 
     ctx.restore();
   }
 
-  function renderBoxText(text, startX, startY) {
-    if (!text) return;
+  function renderBattleBox() {
+    ctx.fillStyle = GAME_CONFIG.theme.boxBgColor;
+    ctx.fillRect(game.box.x, game.box.y, game.box.w, game.box.h);
+
+    ctx.strokeStyle = GAME_CONFIG.theme.boxBorderColor;
+    ctx.lineWidth = 5;
+    ctx.strokeRect(game.box.x, game.box.y, game.box.w, game.box.h);
+  }
+
+  function renderDialogueText() {
     ctx.fillStyle = GAME_CONFIG.theme.textColor;
     ctx.font = '16px "Press Start 2P", monospace';
-    const lines = text.split('\n');
+    const lines = game.displayedText.split('\n');
     for (let i = 0; i < lines.length; i++) {
-      ctx.fillText(lines[i], startX, startY + i * 28);
+      ctx.fillText(lines[i], game.box.x + 24, game.box.y + 42 + i * 28);
     }
   }
 
   function renderSubMenu() {
-    const b = game.box;
     ctx.fillStyle = GAME_CONFIG.theme.textColor;
     ctx.font = '16px "Press Start 2P", monospace';
 
     if (game.subMenu === 'FIGHT') {
-      ctx.fillText('* ' + GAME_CONFIG.bossName, b.x + 65, b.y + 42);
-      // HP bar preview
+      ctx.fillText(`* ${GAME_CONFIG.bossName}`, game.box.x + 68, game.box.y + 44);
+      // Boss HP bar
+      ctx.fillStyle = '#555555';
+      ctx.fillRect(game.box.x + 320, game.box.y + 28, 140, 18);
       ctx.fillStyle = '#00ff00';
-      ctx.fillRect(b.x + 280, b.y + 27, 110, 16);
+      ctx.fillRect(game.box.x + 320, game.box.y + 28, 140, 18);
     } else if (game.subMenu === 'ACT') {
-      ctx.fillText('* Check', b.x + 65, b.y + 42);
+      ctx.fillText('* Check', game.box.x + 68, game.box.y + 44);
     } else if (game.subMenu === 'ITEM') {
       for (let i = 0; i < game.items.length; i++) {
-        const item = game.items[i];
         const col = i % 2;
         const row = Math.floor(i / 2);
-        const ix = b.x + 62 + col * 265;
-        const iy = b.y + 38 + row * 30;
-
-        // Draw optional food/item image icon if configured in GAME_CONFIG.items
-        if (isImgReady(item.imgObj)) {
-          ctx.drawImage(item.imgObj, ix - 2, iy - 17, 20, 20);
-          ctx.fillText(item.name, ix + 24, iy);
-        } else {
-          ctx.fillText('* ' + item.name, ix, iy);
-        }
+        const ix = game.box.x + 68 + col * 265;
+        const iy = game.box.y + 40 + row * 30;
+        ctx.fillText(`* ${game.items[i].name}`, ix, iy);
       }
     }
   }
 
-  function renderFightTarget() {
-    const b = game.box;
-    // Classic elliptical target eye graphic
-    ctx.save();
+  function renderFightBar() {
+    // Target eye graphic inside battle box
+    const cx = game.box.x + game.box.w / 2;
+    const cy = game.box.y + game.box.h / 2;
+
     ctx.strokeStyle = '#3366ff';
     ctx.lineWidth = 3;
     ctx.beginPath();
-    ctx.ellipse(b.x + b.w / 2, b.y + b.h / 2, b.w * 0.44, b.h * 0.38, 0, 0, Math.PI * 2);
+    ctx.ellipse(cx, cy, 245, 58, 0, 0, Math.PI * 2);
     ctx.stroke();
 
     ctx.strokeStyle = '#00ff66';
     ctx.beginPath();
-    ctx.ellipse(b.x + b.w / 2, b.y + b.h / 2, b.w * 0.22, b.h * 0.34, 0, 0, Math.PI * 2);
+    ctx.ellipse(cx, cy, 95, 58, 0, 0, Math.PI * 2);
     ctx.stroke();
 
-    // Sweeping vertical hit bar
-    const barX = b.x + 20 + game.fightBar.pos;
-    ctx.fillStyle = '#ffffff';
-    ctx.fillRect(barX, b.y + 8, 10, b.h - 16);
+    // Moving strike bar
+    const barX = game.box.x + 20 + game.fightBar.pos;
+    ctx.fillStyle = Math.floor(game.time * 20) % 2 === 0 ? '#ffffff' : '#000000';
+    ctx.fillRect(barX - 5, game.box.y + 10, 10, game.box.h - 20);
+    ctx.strokeStyle = '#ffffff';
+    ctx.lineWidth = 2;
+    ctx.strokeRect(barX - 5, game.box.y + 10, 10, game.box.h - 20);
 
     if (game.fightBar.hitResult === 'MISS') {
       ctx.fillStyle = '#bbbbbb';
-      ctx.font = 'bold 26px "Press Start 2P", monospace';
-      ctx.fillText('MISS', game.sans.x - 52, game.sans.y - 84);
+      ctx.font = '22px "Press Start 2P", monospace';
+      ctx.textAlign = 'center';
+      ctx.fillText('MISS', game.sans.x, game.sans.y - 75);
+      ctx.textAlign = 'left';
     }
-    ctx.restore();
+  }
+
+  function renderBoxEntities() {
+    // Warnings
+    for (const w of game.warnings) {
+      ctx.fillStyle = w.color;
+      ctx.fillRect(w.x, w.y, w.w, w.h);
+      ctx.strokeStyle = '#ff0000';
+      ctx.lineWidth = 2;
+      ctx.strokeRect(w.x, w.y, w.w, w.h);
+    }
+
+    // Platforms
+    for (const p of game.platforms) {
+      const shakeX = p.triggered ? (Math.random() - 0.5) * 4 : 0;
+      ctx.fillStyle = p.fragile ? '#ffaa00' : '#00dd33';
+      ctx.fillRect(p.x + shakeX, p.y, p.w, p.h);
+    }
+
+    // Bones
+    for (const b of game.bones) {
+      drawBone(b);
+    }
   }
 
   function renderStatusHUD() {
-    const th = GAME_CONFIG.theme;
-    const y = 434;
-    ctx.fillStyle = th.textColor;
-    ctx.font = '11px "Press Start 2P", monospace';
-    ctx.fillText(`${GAME_CONFIG.playerName}  ${GAME_CONFIG.playerTitle}`, 110, y - 2);
+    const hudY = 434;
+    ctx.fillStyle = GAME_CONFIG.theme.textColor;
+    ctx.font = '13px "Press Start 2P", monospace';
+    ctx.fillText(`${GAME_CONFIG.playerName}  ${GAME_CONFIG.playerTitle}`, 88, hudY);
 
-    ctx.font = '10px "Press Start 2P", monospace';
-    ctx.fillText('HP', 442, y - 2);
+    // HP Label & Bar
+    ctx.font = '12px "Press Start 2P", monospace';
+    ctx.fillText('HP', 462, hudY);
 
-    // HP Bar
-    const barX = 468;
-    const barY = y - 16;
-    const barW = 90;
-    const barH = 20;
+    const barX = 496;
+    const barY = hudY - 14;
+    const barW = 92;
+    const barH = 18;
 
-    // Missing HP
-    ctx.fillStyle = th.hpMissingColor;
+    ctx.fillStyle = GAME_CONFIG.theme.hpMissingColor;
     ctx.fillRect(barX, barY, barW, barH);
 
-    // Current HP
-    const hpRatio = Math.max(0, game.hp / game.maxHp);
-    ctx.fillStyle = th.hpFullColor;
-    ctx.fillRect(barX, barY, barW * hpRatio, barH);
+    const safeHp = Math.max(0, game.hp - game.kr);
+    const krWidth = Math.max(0, game.kr);
 
-    // KR segment on the right end of current HP
-    if (game.kr > 0) {
-      const krRatio = Math.min(hpRatio, game.kr / game.maxHp);
-      ctx.fillStyle = th.krColor;
-      ctx.fillRect(barX + barW * (hpRatio - krRatio), barY, barW * krRatio, barH);
+    ctx.fillStyle = GAME_CONFIG.theme.hpFullColor;
+    ctx.fillRect(barX, barY, safeHp, barH);
+
+    if (krWidth > 0) {
+      ctx.fillStyle = GAME_CONFIG.theme.krColor;
+      ctx.fillRect(barX + safeHp, barY, krWidth, barH);
     }
 
-    // KR Label & Numeric HP
-    ctx.fillStyle = game.kr > 0 ? th.krColor : th.textColor;
-    ctx.font = '11px "Press Start 2P", monospace';
-    ctx.fillText('KR', barX + barW + 8, y - 2);
-
-    ctx.font = '12px "Press Start 2P", monospace';
-    const hpStr = `${String(game.hp).padStart(2, '0')}/${game.maxHp}`;
-    ctx.fillText(hpStr, barX + barW + 38, y - 2);
+    // KR & HP Numerals
+    ctx.fillStyle = game.kr > 0 ? GAME_CONFIG.theme.krColor : GAME_CONFIG.theme.textColor;
+    ctx.fillText(`KR ${String(game.hp).padStart(2, '0')}/${game.maxHp}`, 598, hudY);
   }
 
   function renderActionButtons() {
-    const th = GAME_CONFIG.theme;
     const labels = ['FIGHT', 'ACT', 'ITEM', 'TETO'];
-    const centers = [155, 318, 482, 645];
-    const btnW = 132;
+    const btnX = [88, 252, 416, 580];
+    const btnW = 136;
     const btnH = 44;
     const btnY = 450;
 
     for (let i = 0; i < 4; i++) {
-      const active = (game.state === 'MENU' && !game.subMenu && game.menuIdx === i) ||
-                     (game.state === 'SLEEP_END' && i === 0 && game.box.x <= 155);
+      const isSelected = game.state === 'MENU' && !game.subMenu && game.menuIdx === i;
       const isTeto = i === 3;
-      const color = active ? th.accentColor : (isTeto ? '#ff3366' : th.buttonColor);
+      const baseColor = isTeto ? '#ff3366' : GAME_CONFIG.theme.buttonColor;
+      const activeColor = isSelected ? GAME_CONFIG.theme.accentColor : baseColor;
 
-      ctx.strokeStyle = color;
+      ctx.fillStyle = '#000000';
+      ctx.fillRect(btnX[i], btnY, btnW, btnH);
+
+      ctx.strokeStyle = activeColor;
       ctx.lineWidth = 3;
-      ctx.strokeRect(centers[i] - btnW / 2, btnY, btnW, btnH);
+      ctx.strokeRect(btnX[i], btnY, btnW, btnH);
 
-      ctx.fillStyle = color;
+      ctx.fillStyle = activeColor;
       ctx.font = '15px "Press Start 2P", monospace';
-      ctx.fillText(labels[i], centers[i] - 32, btnY + 29);
+      ctx.fillText(labels[i], btnX[i] + 42, btnY + 29);
     }
   }
 
   function renderGameOver() {
-    const th = GAME_CONFIG.theme;
-    ctx.fillStyle = th.textColor;
-    ctx.font = '44px "Press Start 2P", monospace';
-    ctx.fillText('GAME OVER', 202, 115);
+    ctx.fillStyle = '#000000';
+    ctx.fillRect(0, 0, W, H);
+
+    // Shattered soul shards
+    ctx.fillStyle = '#ff0000';
+    for (const s of game.shards) {
+      ctx.fillRect(s.x - 4, s.y - 4, 8, 8);
+    }
 
     if (isImgReady(loadedImages.gameOver)) {
-      const lw = 200, lh = 160;
-      const lx = Math.round(W / 2 - lw / 2);
-      const ly = 145;
-      ctx.drawImage(loadedImages.gameOver, lx, ly, lw, lh);
-      ctx.strokeStyle = '#ff0000';
-      ctx.lineWidth = 3;
-      ctx.strokeRect(lx, ly, lw, lh);
-    } else {
-      for (const s of game.shards) {
-        ctx.fillStyle = '#ff0000';
-        ctx.fillRect(s.x - 4, s.y - 4, 8, 8);
-      }
+      ctx.drawImage(loadedImages.gameOver, 220, 40, 360, 180);
     }
 
-    ctx.fillStyle = th.textColor;
+    ctx.fillStyle = '#ffffff';
+    ctx.font = '38px "Press Start 2P", monospace';
+    ctx.textAlign = 'center';
+    ctx.fillText('GAME OVER', W / 2, 260);
+
     ctx.font = '15px "Press Start 2P", monospace';
-    const loseLines = GAME_CONFIG.dialogue.gameOverEndingText.split('\n');
-    for (let i = 0; i < loseLines.length; i++) {
-      ctx.fillText(loseLines[i], 165, 345 + i * 32);
+    const lines = GAME_CONFIG.dialogue.gameOverEndingText.split('\n');
+    for (let i = 0; i < lines.length; i++) {
+      ctx.fillText(lines[i], W / 2, 330 + i * 28);
     }
 
-    ctx.fillStyle = th.accentColor;
-    ctx.font = '13px "Press Start 2P", monospace';
-    ctx.fillText('[ Click or Press Z to Try Again ]', 182, 485);
+    ctx.fillStyle = '#ffff00';
+    ctx.font = '12px "Press Start 2P", monospace';
+    ctx.fillText('[ PRESS Z / CLICK TO TRY AGAIN ]', W / 2, 450);
+    ctx.textAlign = 'left';
   }
 
   // =========================================================================
-  // 9. DIRECT CANVAS CLICK / TAP NAVIGATION (CLICK ANY UI BUTTON OR MENU!)
-  // =========================================================================
-  function getCanvasLogicalCoords(clientX, clientY) {
-    const rect = canvas.getBoundingClientRect();
-    return {
-      x: ((clientX - rect.left) / rect.width) * W,
-      y: ((clientY - rect.top) / rect.height) * H
-    };
-  }
-
-  function handleCanvasClick(clientX, clientY) {
-    sfx.init();
-    const { x, y } = getCanvasLogicalCoords(clientX, clientY);
-
-    // 1. Advance dialogues or restart on Game Over / Victory / Teto Ending
-    if (['INTRO_DIALOGUE', 'ENEMY_DIALOGUE', 'MERCY_TRAP', 'VICTORY', 'TETO_VICTORY', 'GAME_OVER'].includes(game.state)) {
-      setInput('confirm', true);
-      setTimeout(() => setInput('confirm', false), 40);
-      return;
-    }
-
-    // 2. Stop sliding FIGHT_BAR when clicking inside battle box
-    if (game.state === 'FIGHT_BAR' && game.fightBar.active) {
-      executePlayerAttack();
-      return;
-    }
-
-    // 3. Sleep Finale: clicking FIGHT button finishes the fight once pushed close
-    if (game.state === 'SLEEP_END') {
-      if (y >= 445 && y <= 500 && x >= 85 && x <= 225 && game.box.x <= 155) {
-        executePlayerAttack();
-      }
-      return;
-    }
-
-    // 4. Player Menu: Click any of the 4 bottom buttons (FIGHT, ACT, ITEM, TETO)
-    if (game.state === 'MENU') {
-      const centers = [155, 318, 482, 645];
-      const btnW = 132;
-      const btnH = 44;
-      const btnY = 450;
-
-      if (y >= btnY && y <= btnY + btnH) {
-        for (let i = 0; i < 4; i++) {
-          if (x >= centers[i] - btnW / 2 && x <= centers[i] + btnW / 2) {
-            game.menuIdx = i;
-            sfx.menuSelect();
-            if (i === 0) {
-              game.subMenu = 'FIGHT';
-              game.subIdx = 0;
-            } else if (i === 1) {
-              game.subMenu = 'ACT';
-              game.subIdx = 0;
-            } else if (i === 2) {
-              if (game.items.length > 0) {
-                game.subMenu = 'ITEM';
-                game.subIdx = 0;
-              }
-            } else if (i === 3) {
-              triggerTetoAttack();
-            }
-            return;
-          }
-        }
-      }
-
-      // Click inside active Submenu options
-      const b = game.box;
-      if (game.subMenu && x >= b.x && x <= b.x + b.w && y >= b.y && y <= b.y + b.h) {
-        if (game.subMenu === 'FIGHT') {
-          sfx.menuSelect();
-          game.subMenu = null;
-          game.state = 'FIGHT_BAR';
-          game.fightBar.active = true;
-          game.fightBar.pos = 0;
-          game.fightBar.hitResult = null;
-        } else if (game.subMenu === 'ACT') {
-          sfx.menuSelect();
-          game.subMenu = null;
-          game.state = 'ENEMY_DIALOGUE';
-          startTypewriter("* ATK 1  DEF 1\n* The easiest enemy.\n* Can only deal 1 damage.", () => {
-            const nextWave = game.phase === 2 ? 10 : (game.turn % 4) + 1;
-            beginEnemyTurn(nextWave);
-          });
-        } else if (game.subMenu === 'ITEM') {
-          for (let i = 0; i < game.items.length; i++) {
-            const col = i % 2;
-            const row = Math.floor(i / 2);
-            const ix = b.x + 40 + col * 265;
-            const iy = b.y + 18 + row * 30;
-            if (x >= ix && x <= ix + 250 && y >= iy && y <= iy + 28) {
-              game.subIdx = i;
-              consumeSelectedItem();
-              return;
-            }
-          }
-        }
-      }
-    }
-  }
-
-  canvas.addEventListener('pointerdown', (e) => {
-    handleCanvasClick(e.clientX, e.clientY);
-  });
-
-  // =========================================================================
-  // 10. MAIN ANIMATION LOOP & TOP CONTROLS
-  // =========================================================================
-  // 9. MAIN ANIMATION LOOP & TOP CONTROLS
+  // 9. TOP CONTROLS & MAIN LOOP INITIALIZATION
   // =========================================================================
   document.getElementById('btn-mute').addEventListener('click', (e) => {
     const muted = sfx.toggleMute();
     e.target.textContent = `MUTE: ${muted ? 'ON' : 'OFF'}`;
-    if (!muted && ['MENU', 'ENEMY_TURN', 'ENEMY_DIALOGUE'].includes(game.state)) {
+    if (!muted && ['ENEMY_TURN', 'MENU', 'FIGHT_BAR', 'ENEMY_DIALOGUE'].includes(game.state)) {
       sfx.startBGM();
     }
-    e.target.blur();
   });
 
-  document.getElementById('btn-phase2').addEventListener('click', (e) => {
+  document.getElementById('btn-phase2').addEventListener('click', () => {
+    sfx.init();
     resetGame(true);
-    e.target.blur();
   });
 
-  document.getElementById('btn-reset').addEventListener('click', (e) => {
+  document.getElementById('btn-reset').addEventListener('click', () => {
+    sfx.init();
     resetGame(false);
-    e.target.blur();
+  });
+
+  canvas.addEventListener('click', () => {
+    sfx.init();
+    setInput('confirm', true);
+    setTimeout(() => setInput('confirm', false), 40);
   });
 
   let lastTime = performance.now();
-  function loop(now) {
+  function gameLoop(now) {
     const dt = Math.min(0.05, (now - lastTime) / 1000);
     lastTime = now;
 
     update(dt);
     render();
-
-    requestAnimationFrame(loop);
+    requestAnimationFrame(gameLoop);
   }
 
-  window.onload = () => {
+  window.onload = function () {
     resetGame(false);
-    requestAnimationFrame(loop);
+    requestAnimationFrame(gameLoop);
   };
 })();
 </script>
