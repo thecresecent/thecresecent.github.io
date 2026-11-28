@@ -1,1 +1,2604 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Undertale - Boss Fight</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Press+Start+2P&display=swap" rel="stylesheet">
+  <style>
+    * {
+      box-sizing: border-box;
+      user-select: none;
+      -webkit-user-select: none;
+    }
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      height: 100%;
+      background-color: #000000;
+      color: #ffffff;
+      font-family: 'Press Start 2P', monospace;
+      overflow: hidden;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+    }
+    #game-wrapper {
+      position: relative;
+      width: 100vw;
+      height: 100vh;
+      max-width: 960px;
+      max-height: 720px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      background: #000;
+    }
+    canvas {
+      display: block;
+      width: 100%;
+      height: 100%;
+      image-rendering: pixelated;
+      background: #000000;
+    }
+    /* Subtle top controls */
+    #top-controls {
+      position: absolute;
+      top: 10px;
+      right: 12px;
+      display: flex;
+      gap: 8px;
+      z-index: 20;
+    }
+    .ctrl-btn {
+      background: #000;
+      color: #aaa;
+      border: 2px solid #555;
+      font-family: 'Press Start 2P', monospace;
+      font-size: 9px;
+      padding: 6px 8px;
+      cursor: pointer;
+      transition: all 0.15s;
+    }
+    .ctrl-btn:hover {
+      color: #ffff00;
+      border-color: #ffff00;
+    }
+    /* Mobile Touch Controls */
+    #touch-controls {
+      display: none;
+      position: absolute;
+      bottom: 12px;
+      left: 0;
+      right: 0;
+      padding: 0 18px;
+      justify-content: space-between;
+      align-items: flex-end;
+      pointer-events: none;
+      z-index: 25;
+    }
+    @media (pointer: coarse), (max-width: 768px) {
+      #touch-controls {
+        display: flex;
+      }
+    }
+    .dpad {
+      position: relative;
+      width: 132px;
+      height: 132px;
+      pointer-events: auto;
+    }
+    .dpad-btn {
+      position: absolute;
+      width: 44px;
+      height: 44px;
+      background: rgba(255, 255, 255, 0.14);
+      border: 2px solid rgba(255, 255, 255, 0.45);
+      color: #fff;
+      font-family: 'Press Start 2P', monospace;
+      font-size: 12px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      border-radius: 6px;
+      touch-action: none;
+    }
+    .dpad-btn:active, .dpad-btn.active {
+      background: rgba(255, 255, 0, 0.4);
+      border-color: #ffff00;
+    }
+    #btn-up { top: 0; left: 44px; }
+    #btn-down { bottom: 0; left: 44px; }
+    #btn-left { top: 44px; left: 0; }
+    #btn-right { top: 44px; right: 0; }
 
+    .action-btns {
+      display: flex;
+      gap: 14px;
+      pointer-events: auto;
+      margin-bottom: 12px;
+    }
+    .act-btn {
+      width: 56px;
+      height: 56px;
+      border-radius: 50%;
+      background: rgba(255, 255, 255, 0.14);
+      border: 2px solid rgba(255, 255, 255, 0.5);
+      color: #fff;
+      font-family: 'Press Start 2P', monospace;
+      font-size: 14px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      touch-action: none;
+    }
+    .act-btn:active, .act-btn.active {
+      background: rgba(255, 140, 0, 0.5);
+      border-color: #ff8c00;
+    }
+  </style>
+</head>
+<body>
+  <div id="game-wrapper">
+    <div id="top-controls">
+      <button class="ctrl-btn" id="btn-mute">MUTE: OFF</button>
+      <button class="ctrl-btn" id="btn-phase2">SKIP TO PHASE 2</button>
+      <button class="ctrl-btn" id="btn-reset">RESET</button>
+    </div>
+
+    <canvas id="gameCanvas" width="800" height="600"></canvas>
+
+    <!-- Ending Videos (hidden until victory) - positioned over the boss area -->
+    <video id="victoryVideo" src="naear-2.mp4" playsinline style="display:none; position:absolute; top:8%; left:50%; transform:translateX(-50%); width:55%; max-height:42%; object-fit:contain; background:#000; z-index:30; border:3px solid #ffff00;"></video>
+    <video id="tetoVideo" src="naearg.mp4" playsinline style="display:none; position:absolute; top:8%; left:50%; transform:translateX(-50%); width:55%; max-height:42%; object-fit:contain; background:#000; z-index:30; border:3px solid #ff3366;"></video>
+
+    <!-- Touch Controls for Mobile / Tablet -->
+    <div id="touch-controls">
+      <div class="dpad">
+        <button class="dpad-btn" id="btn-up">▲</button>
+        <button class="dpad-btn" id="btn-down">▼</button>
+        <button class="dpad-btn" id="btn-left">◀</button>
+        <button class="dpad-btn" id="btn-right">▶</button>
+      </div>
+      <div class="action-btns">
+        <button class="act-btn" id="btn-x">X</button>
+        <button class="act-btn" id="btn-z">Z</button>
+      </div>
+    </div>
+  </div>
+
+<script>
+(() => {
+  'use strict';
+
+  // =========================================================================
+  // 0. EASY CODE CONFIGURATION (EDIT THEME, PNGs, DIALOGUE, ITEMS & ENDINGS!)
+  // =========================================================================
+  const GAME_CONFIG = {
+    bossName: 'Sans',
+    playerName: 'CHARA',
+
+    // --- THEME COLORS ---
+    theme: {
+      bgColor: '#000000',
+      boxBgColor: '#000000',
+      boxBorderColor: '#ffffff',
+      textColor: '#ffffff',
+      accentColor: '#ffff00',
+      buttonColor: '#ff8c00',
+      hpFullColor: '#ffff00',
+      hpMissingColor: '#ff0000',
+      krColor: '#ff00ff'
+    },
+
+    // --- CUSTOM IMAGES (Paste PNG filenames or image URLs inside quotes) ---
+    images: {
+      boss: 'Possessed Red-Eyed Stare.webp',          // Boss sprite
+      soulRed: 'Screenshot 2026-11-26 075355.png',   // Player soul (Red mode)
+      soulBlue: 'Screenshot 2026-11-26 074900.png',  // Player soul (Blue gravity mode)
+      boneWhite: 'Screenshot 2026-11-26 091058.png', // Standard bone attack sprite (kebab, tilted)
+      boneBlue: 'Screenshot 2026-11-26 080805.png',  // Blue (cyan) bone attack sprite (eggplant)
+      gasterBlaster: 'Screenshot 2026-11-28 141309.png', // Gaster Blaster sprite
+      victory: 'victory-frame.png',                   // Standard victory ending image
+      tetoEnding: 'teto-ending-frame.png',            // Special TETO button ending image
+      gameOver: ''       // Game over image
+    },
+
+    // --- EDITABLE DIALOGUE ---
+    dialogue: {
+      intro1: "it's a beautiful day\noutside.\nbirds are singing,\nflowers are blooming...",
+      intro2: "on days like these,\nkids like you...",
+      intro3: "S H O U L D   B E\nB U R N I N G   I N\nH E L L .",
+      phase2Start: "so you didn't\ntake my offer.\n...alright.\nlet's get serious.",
+      specialAttack: "that's it.\ni'm using my\nspecial attack.\nsurvive THIS!",
+      tetoBossSpeech: "w-wait... is that...\nKASANE TETO?!\nNOOOOOOO!!",
+      tetoEndingText: '* TETO TERRITORY ACTIVATED!\n* Kasane Teto drilled the boss into oblivion!\n* Instant Victory!',
+      victoryEndingText: '* YOU WON!\n* You earned 0 EXP and 0 gold.\n* Your LOVE increased.',
+      gameOverEndingText: 'You cannot give up just yet...\nStay determined...',
+      menuLines: [
+        "* You feel like you're going to\n  have a bad time.",
+        "* He's standing there,\n  menacingly.",
+        "* Just keep attacking.",
+        "* He can't keep dodging forever.\n* Keep going.",
+        "* His movements are getting a\n  little slower.",
+        "* Reading his expression doesn't\n  seem possible."
+      ],
+      quips: [
+        "what? you think i'm just\ngonna stand there and\ntake it?",
+        "our reports showed a\nmassive anomaly in the\ntimespace continuum.",
+        "timelines jumping left\nand right, stopping\nand starting...",
+        "until suddenly,\neverything ends.",
+        "heh heh heh...\nthat's your fault,\nisn't it?",
+        "you can't understand\nhow this feels.",
+        "knowing that one day,\nwithout any warning...\nit's all going to be reset."
+      ]
+    },
+
+    // --- CUSTOMIZABLE EATABLE ITEMS (Add imageSrc: 'your_food.png' to any item!) ---
+    items: [
+      { name: 'Pie', heal: 99, imageSrc: '', desc: '* Butterscotch-Cinnamon Pie.\n* All HP restored.' },
+      { name: 'Naan', heal: 40, imageSrc: '', desc: '* Naan. Recovered 40 HP!' },
+      { name: 'Kebab', heal: 60, imageSrc: 'Screenshot 2026-11-26 091058.png', desc: '* Kebab. Recovered 60 HP!' }
+    ],
+
+    // --- DAMAGE TUNING ---
+    damagePerHit: 1,
+    krPoisonPerHit: 1,
+    hitInvulnSeconds: 0.14
+  };
+
+  // Apply theme background to page
+  document.body.style.backgroundColor = GAME_CONFIG.theme.bgColor;
+  document.getElementById('game-wrapper').style.backgroundColor = GAME_CONFIG.theme.bgColor;
+
+  // Preload helper for any PNGs configured above
+  function loadConfiguredImage(src) {
+    if (!src) return null;
+    const img = new Image();
+    img.src = src;
+    return img;
+  }
+
+  function isImgReady(img) {
+    return img && img.complete && img.naturalWidth > 0;
+  }
+
+  const loadedImages = {
+    boss: loadConfiguredImage(GAME_CONFIG.images.boss),
+    soulRed: loadConfiguredImage(GAME_CONFIG.images.soulRed),
+    soulBlue: loadConfiguredImage(GAME_CONFIG.images.soulBlue),
+    boneWhite: loadConfiguredImage(GAME_CONFIG.images.boneWhite),
+    boneBlue: loadConfiguredImage(GAME_CONFIG.images.boneBlue),
+    gasterBlaster: loadConfiguredImage(GAME_CONFIG.images.gasterBlaster),
+    victory: loadConfiguredImage(GAME_CONFIG.images.victory),
+    tetoEnding: loadConfiguredImage(GAME_CONFIG.images.tetoEnding),
+    gameOver: loadConfiguredImage(GAME_CONFIG.images.gameOver)
+  };
+
+  // Simple video helpers for endings
+  const victoryVideoEl = document.getElementById('victoryVideo');
+  const tetoVideoEl = document.getElementById('tetoVideo');
+
+  function showEndingVideo(type) {
+    hideEndingVideos();
+    const vid = type === 'teto' ? tetoVideoEl : victoryVideoEl;
+    if (vid) {
+      vid.style.display = 'block';
+      vid.currentTime = 0;
+      vid.play().catch(() => {});
+    }
+  }
+
+  function hideEndingVideos() {
+    if (victoryVideoEl) {
+      victoryVideoEl.pause();
+      victoryVideoEl.style.display = 'none';
+    }
+    if (tetoVideoEl) {
+      tetoVideoEl.pause();
+      tetoVideoEl.style.display = 'none';
+    }
+  }
+
+  // =========================================================================
+  // 1. PROCEDURAL WEB AUDIO ENGINE (SFX + MEGALOVANIA CHIPTUNE SYNTH)
+  // =========================================================================
+  class SoundEngine {
+    constructor() {
+      this.ctx = null;
+      this.muted = false;
+      this.bgmPlaying = false;
+      this.bgmTimer = null;
+      this.step = 0;
+      this.tempo = 120; // BPM
+    }
+
+    init() {
+      if (!this.ctx) {
+        const AudioCtx = window.AudioContext || window.webkitAudioContext;
+        if (AudioCtx) {
+          this.ctx = new AudioCtx();
+        }
+      }
+      if (this.ctx && this.ctx.state === 'suspended') {
+        this.ctx.resume();
+      }
+    }
+
+    toggleMute() {
+      this.muted = !this.muted;
+      if (this.muted) {
+        this.stopBGM();
+      }
+      return this.muted;
+    }
+
+    playTone(freq, duration, type = 'square', volume = 0.08, slideTo = null, delay = 0) {
+      if (this.muted) return;
+      this.init();
+      if (!this.ctx) return;
+
+      const now = this.ctx.currentTime + delay;
+      const osc = this.ctx.createOscillator();
+      const gain = this.ctx.createGain();
+      osc.type = type;
+      osc.frequency.setValueAtTime(freq, now);
+      if (slideTo) {
+        osc.frequency.exponentialRampToValueAtTime(Math.max(20, slideTo), now + duration);
+      }
+
+      gain.gain.setValueAtTime(volume, now);
+      gain.gain.exponentialRampToValueAtTime(0.0001, now + duration);
+
+      osc.connect(gain);
+      gain.connect(this.ctx.destination);
+      osc.start(now);
+      osc.stop(now + duration);
+    }
+
+    playNoise(duration, volume = 0.12, filterFreq = 900) {
+      if (this.muted) return;
+      this.init();
+      if (!this.ctx) return;
+
+      const bufferSize = Math.floor(this.ctx.sampleRate * duration);
+      const buffer = this.ctx.createBuffer(1, bufferSize, this.ctx.sampleRate);
+      const data = buffer.getChannelData(0);
+      for (let i = 0; i < bufferSize; i++) {
+        data[i] = Math.random() * 2 - 1;
+      }
+
+      const noise = this.ctx.createBufferSource();
+      noise.buffer = buffer;
+
+      const filter = this.ctx.createBiquadFilter();
+      filter.type = 'bandpass';
+      filter.frequency.value = filterFreq;
+
+      const gain = this.ctx.createGain();
+      const now = this.ctx.currentTime;
+      gain.gain.setValueAtTime(volume, now);
+      gain.gain.exponentialRampToValueAtTime(0.001, now + duration);
+
+      noise.connect(filter);
+      filter.connect(gain);
+      gain.connect(this.ctx.destination);
+      noise.start(now);
+      noise.stop(now + duration);
+    }
+
+    // Undertale Specific Sound Effects
+    menuMove() {
+      this.playTone(520, 0.045, 'square', 0.06);
+    }
+    menuSelect() {
+      this.playTone(780, 0.08, 'square', 0.08);
+    }
+    sansVoice() {
+      const pitches = [155, 165, 148, 172];
+      const f = pitches[Math.floor(Math.random() * pitches.length)];
+      this.playTone(f, 0.045, 'square', 0.065);
+    }
+    narratorVoice() {
+      this.playTone(420, 0.03, 'triangle', 0.04);
+    }
+    slam() {
+      this.playNoise(0.18, 0.22, 240);
+      this.playTone(130, 0.16, 'sawtooth', 0.14, 38);
+    }
+    blasterCharge() {
+      this.playTone(220, 0.42, 'sawtooth', 0.08, 980);
+      this.playTone(330, 0.42, 'square', 0.05, 1320);
+    }
+    blasterFire() {
+      this.playNoise(0.45, 0.26, 650);
+      this.playTone(160, 0.45, 'sawtooth', 0.16, 42);
+      this.playTone(95, 0.45, 'square', 0.14, 30);
+    }
+    hurt() {
+      this.playNoise(0.1, 0.14, 1200);
+      this.playTone(190, 0.09, 'sawtooth', 0.1, 65);
+    }
+    heal() {
+      this.playTone(440, 0.08, 'triangle', 0.09, null, 0);
+      this.playTone(554, 0.08, 'triangle', 0.09, null, 0.07);
+      this.playTone(659, 0.14, 'triangle', 0.09, null, 0.14);
+    }
+    slash() {
+      this.playNoise(0.2, 0.2, 1800);
+      this.playTone(880, 0.18, 'sawtooth', 0.12, 140);
+    }
+    battleStart() {
+      this.playTone(523, 0.06, 'square', 0.08, null, 0);
+      this.playTone(261, 0.06, 'square', 0.08, null, 0.07);
+      this.playTone(523, 0.09, 'square', 0.09, null, 0.14);
+    }
+    soulShatter() {
+      this.playNoise(0.35, 0.22, 1400);
+      this.playTone(300, 0.3, 'sawtooth', 0.12, 55);
+    }
+
+    // Procedural Megalovania Loop (16th-note sequencer)
+    startBGM() {
+      if (this.muted || this.bgmPlaying) return;
+      this.init();
+      if (!this.ctx) return;
+      this.bgmPlaying = true;
+      this.step = 0;
+
+      const N = {
+        D3: 146.83, C3: 130.81, B2: 123.47, Bb2: 116.54, A2: 110.00, G2: 98.00, F2: 87.31,
+        D4: 293.66, C4: 261.63, B3: 246.94, Bb3: 233.08, A3: 220.00, Ab3: 207.65,
+        G3: 196.00, F3: 174.61, E3: 164.81, D5: 587.33, A4: 440.00, Ab4: 415.30,
+        G4: 392.00, F4: 349.23, E4: 329.63, C5: 523.25
+      };
+
+      const leadPattern = [
+        // Bar 1 (D)
+        N.D4, N.D4, N.D5, 0, N.A4, 0, 0, N.Ab4, 0, N.G4, 0, N.F4, 0, N.D4, N.F4, N.G4,
+        // Bar 2 (C)
+        N.C4, N.C4, N.D5, 0, N.A4, 0, 0, N.Ab4, 0, N.G4, 0, N.F4, 0, N.D4, N.F4, N.G4,
+        // Bar 3 (B)
+        N.B3, N.B3, N.D5, 0, N.A4, 0, 0, N.Ab4, 0, N.G4, 0, N.F4, 0, N.D4, N.F4, N.G4,
+        // Bar 4 (Bb)
+        N.Bb3, N.Bb3, N.D5, 0, N.A4, 0, 0, N.Ab4, 0, N.G4, 0, N.F4, 0, N.D4, N.F4, N.G4
+      ];
+
+      const bassRoots = [N.D3, N.C3, N.B2, N.Bb2];
+
+      const stepMs = (60 / this.tempo / 4) * 1000;
+      this.bgmTimer = setInterval(() => {
+        if (this.muted || !this.bgmPlaying) return;
+        const idx = this.step % 64;
+        const bar = Math.floor(idx / 16);
+        const beatInBar = idx % 16;
+
+        // Lead synth
+        const note = leadPattern[idx];
+        if (note > 0) {
+          this.playTone(note, 0.11, 'square', 0.038);
+        }
+
+        // Driving Bass
+        if (beatInBar % 2 === 0) {
+          const root = bassRoots[bar];
+          const bassFreq = (beatInBar === 14) ? root * 1.5 : root;
+          this.playTone(bassFreq, 0.12, 'triangle', 0.06);
+        }
+
+        // Chiptune Percussion
+        if (beatInBar % 4 === 0) {
+          this.playTone(95, 0.06, 'sine', 0.08, 35); // Kick
+        } else if (beatInBar % 4 === 2) {
+          this.playNoise(0.05, 0.035, 1600); // Snare/Hat
+        }
+
+        this.step++;
+      }, stepMs);
+    }
+
+    stopBGM() {
+      this.bgmPlaying = false;
+      if (this.bgmTimer) {
+        clearInterval(this.bgmTimer);
+        this.bgmTimer = null;
+      }
+    }
+  }
+
+  const sfx = new SoundEngine();
+
+  // =========================================================================
+  // 2. INPUT HANDLING (KEYBOARD + MOBILE TOUCH D-PAD & ACTION BUTTONS)
+  // =========================================================================
+  const keys = {
+    up: false,
+    down: false,
+    left: false,
+    right: false,
+    confirm: false,
+    cancel: false
+  };
+
+  const justPressed = {
+    up: false,
+    down: false,
+    left: false,
+    right: false,
+    confirm: false,
+    cancel: false
+  };
+
+  function setInput(action, pressed) {
+    if (pressed && !keys[action]) {
+      justPressed[action] = true;
+    }
+    keys[action] = pressed;
+  }
+
+  function isDown(action) {
+    return !!keys[action];
+  }
+
+  function clearJustPressed() {
+    justPressed.up = false;
+    justPressed.down = false;
+    justPressed.left = false;
+    justPressed.right = false;
+    justPressed.confirm = false;
+    justPressed.cancel = false;
+  }
+
+  const KEY_MAP = {
+    ArrowUp: 'up',
+    KeyW: 'up',
+    ArrowDown: 'down',
+    KeyS: 'down',
+    ArrowLeft: 'left',
+    KeyA: 'left',
+    ArrowRight: 'right',
+    KeyD: 'right',
+    KeyZ: 'confirm',
+    Enter: 'confirm',
+    Space: 'confirm',
+    KeyX: 'cancel',
+    ShiftLeft: 'cancel',
+    ShiftRight: 'cancel',
+    Escape: 'cancel'
+  };
+
+  window.addEventListener('keydown', (e) => {
+    const action = KEY_MAP[e.code];
+    if (action) {
+      e.preventDefault();
+      sfx.init();
+      setInput(action, true);
+    }
+  });
+
+  window.addEventListener('keyup', (e) => {
+    const action = KEY_MAP[e.code];
+    if (action) {
+      e.preventDefault();
+      setInput(action, false);
+    }
+  });
+
+  function bindTouchButton(id, action) {
+    const el = document.getElementById(id);
+    if (!el) return;
+    const press = (e) => {
+      e.preventDefault();
+      sfx.init();
+      el.classList.add('active');
+      setInput(action, true);
+    };
+    const release = (e) => {
+      e.preventDefault();
+      el.classList.remove('active');
+      setInput(action, false);
+    };
+    el.addEventListener('touchstart', press, { passive: false });
+    el.addEventListener('touchend', release, { passive: false });
+    el.addEventListener('touchcancel', release, { passive: false });
+    el.addEventListener('mousedown', press);
+    el.addEventListener('mouseup', release);
+    el.addEventListener('mouseleave', release);
+  }
+
+  bindTouchButton('btn-up', 'up');
+  bindTouchButton('btn-down', 'down');
+  bindTouchButton('btn-left', 'left');
+  bindTouchButton('btn-right', 'right');
+  bindTouchButton('btn-z', 'confirm');
+  bindTouchButton('btn-x', 'cancel');
+
+  // =========================================================================
+  // 3. PIXEL-ART RENDERING HELPERS (BOSS SPRITE, SOUL, BLASTERS, BONES, UI)
+  // =========================================================================
+  function drawPixelGrid(grid, palette, x, y, scale) {
+    for (let r = 0; r < grid.length; r++) {
+      const row = grid[r];
+      for (let c = 0; c < row.length; c++) {
+        const ch = row[c];
+        if (ch !== '.' && palette[ch]) {
+          ctx.fillStyle = palette[ch];
+          ctx.fillRect(Math.round(x + c * scale), Math.round(y + r * scale), scale, scale);
+        }
+      }
+    }
+  }
+
+  // 16x16 Soul Sprite
+  const SOUL_GRID = [
+    '..RRRR....RRRR..',
+    '.RRRRRR..RRRRRR.',
+    'RRRRRRRRRRRRRRRR',
+    'RRRRRRRRRRRRRRRR',
+    'RRRRRRRRRRRRRRRR',
+    'RRRRRRRRRRRRRRRR',
+    '.RRRRRRRRRRRRRR.',
+    '.RRRRRRRRRRRRRR.',
+    '..RRRRRRRRRRRR..',
+    '...RRRRRRRRRR...',
+    '....RRRRRRRR....',
+    '.....RRRRRR.....',
+    '......RRRR......',
+    '.......RR.......'
+  ];
+
+  function drawSoul(cx, cy, color = '#ff0000', scale = 1.15) {
+    const isBlue = color === '#003cff';
+    const customImg = isBlue ? (loadedImages.soulBlue || loadedImages.soulRed) : loadedImages.soulRed;
+    if (isImgReady(customImg)) {
+      const size = 22;
+      ctx.drawImage(customImg, Math.round(cx - size / 2), Math.round(cy - size / 2), size, size);
+      return;
+    }
+    const w = 16 * scale;
+    const h = 14 * scale;
+    drawPixelGrid(SOUL_GRID, { R: color }, cx - w / 2, cy - h / 2, scale);
+  }
+
+  // Boss Renderer: Renders your GAME_CONFIG.images.boss if set, or clean minimalist placeholder box
+  function drawSans(cx, cy, time, opts = {}) {
+    const {
+      eyeState = 'normal', // 'normal', 'dark', 'glow', 'wink', 'closed', 'sleep'
+      sweat = false,
+      dodgeX = 0,
+      slashed = false,
+      armRaise = null // 'UP', 'DOWN', 'LEFT', 'RIGHT', null
+    } = opts;
+
+    const bobY = eyeState === 'sleep' ? 3 : Math.sin(time * 4.5) * 2.5;
+    const bobX = eyeState === 'sleep' ? 0 : Math.cos(time * 2.25) * 1.5;
+    const baseX = cx + dodgeX + bobX;
+    const baseY = cy + bobY;
+
+    ctx.save();
+
+    const imgW = 132;
+    const imgH = 162;
+    const drawX = Math.round(baseX - imgW / 2);
+    const drawY = Math.round(baseY - 76);
+
+    ctx.save();
+    ctx.translate(baseX, baseY + 5);
+    if (armRaise === 'LEFT') ctx.rotate(-0.07);
+    else if (armRaise === 'RIGHT') ctx.rotate(0.07);
+    else if (armRaise === 'UP') ctx.translate(0, -6);
+    else if (armRaise === 'DOWN') ctx.translate(0, 6);
+
+    const hasCustomBossImg = loadedImages.boss && loadedImages.boss.complete && loadedImages.boss.naturalWidth > 0;
+    if (hasCustomBossImg) {
+      ctx.drawImage(loadedImages.boss, -imgW / 2, -imgH / 2, imgW, imgH);
+    } else {
+      // Clean minimalist frame when no PNG is set yet in GAME_CONFIG
+      ctx.fillStyle = '#0a0a0a';
+      ctx.fillRect(-imgW / 2, -imgH / 2, imgW, imgH);
+      ctx.strokeStyle = eyeState === 'glow' ? '#00f6ff' : '#555555';
+      ctx.lineWidth = 2;
+      ctx.strokeRect(-imgW / 2, -imgH / 2, imgW, imgH);
+
+      ctx.fillStyle = '#777777';
+      ctx.font = '8px "Press Start 2P", monospace';
+      ctx.textAlign = 'center';
+      ctx.fillText('SET PNG IN', 0, -8);
+      ctx.fillText('GAME_CONFIG', 0, 8);
+      ctx.textAlign = 'left';
+    }
+    ctx.restore();
+
+    // Sweat drops in Phase 2 / Exhausted
+    if (sweat) {
+      ctx.fillStyle = '#ffffff';
+      const dropOffset = Math.floor(time * 6) % 4;
+      ctx.fillRect(baseX - 54, baseY - 36 + dropOffset, 4, 7);
+      ctx.fillRect(baseX + 50, baseY - 32 + ((dropOffset + 2) % 4), 4, 7);
+    }
+
+    // Zzz particles when sleeping
+    if (eyeState === 'sleep') {
+      ctx.fillStyle = '#ffffff';
+      ctx.font = 'bold 20px "Press Start 2P", monospace';
+      const zFloat = Math.sin(time * 2.5) * 4;
+      ctx.fillText('z', baseX + 68, baseY - 42 + zFloat);
+      ctx.font = 'bold 14px "Press Start 2P", monospace';
+      ctx.fillText('z', baseX + 86, baseY - 58 - zFloat);
+    }
+
+    // Final Slash Wound
+    if (slashed) {
+      ctx.strokeStyle = '#ff0000';
+      ctx.lineWidth = 5;
+      ctx.beginPath();
+      ctx.moveTo(baseX - 58, baseY - 55);
+      ctx.lineTo(baseX + 58, baseY + 65);
+      ctx.stroke();
+    }
+
+    ctx.restore();
+  }
+
+  // Gaster Blaster Renderer
+  function drawGasterBlaster(gb) {
+    ctx.save();
+    ctx.translate(gb.x, gb.y);
+    ctx.rotate(gb.angle);
+
+    const s = gb.scale || 1.0;
+    ctx.scale(s, s);
+
+    // Beam when firing
+    if (gb.firing && gb.beamAlpha > 0) {
+      const beamW = gb.beamWidth * (0.85 + Math.sin(gb.timer * 55) * 0.15);
+      ctx.save();
+      ctx.globalAlpha = gb.beamAlpha;
+      ctx.fillStyle = '#ffffff';
+      ctx.fillRect(24, -beamW / 2, 950, beamW);
+
+      // Outer cyan/white aura
+      ctx.fillStyle = 'rgba(200, 245, 255, 0.35)';
+      ctx.fillRect(24, -(beamW + 14) / 2, 950, beamW + 14);
+      ctx.restore();
+    }
+
+    // Custom Gaster Blaster PNG if set in GAME_CONFIG.images.gasterBlaster
+    if (isImgReady(loadedImages.gasterBlaster)) {
+      const gbW = 64;
+      const gbH = 56;
+      ctx.drawImage(loadedImages.gasterBlaster, -gbW / 2, -gbH / 2, gbW, gbH);
+      ctx.restore();
+      return;
+    }
+
+    const jawOpen = gb.firing ? 12 : (gb.chargeProgress * 6);
+
+    // Lower Jaw
+    ctx.fillStyle = '#ffffff';
+    ctx.fillRect(-18, 4 + jawOpen, 34, 8);
+    ctx.fillStyle = '#000000';
+    ctx.fillRect(-10, 4 + jawOpen, 4, 4);
+    ctx.fillRect(0, 4 + jawOpen, 4, 4);
+    ctx.fillRect(10, 4 + jawOpen, 4, 4);
+
+    // Upper Skull
+    ctx.fillStyle = '#ffffff';
+    ctx.beginPath();
+    ctx.moveTo(-26, -18);
+    ctx.lineTo(14, -18);
+    ctx.lineTo(26, -6);
+    ctx.lineTo(26, 4);
+    ctx.lineTo(-14, 4);
+    ctx.lineTo(-26, -4);
+    ctx.closePath();
+    ctx.fill();
+
+    // Horns / Ear Plates
+    ctx.fillStyle = '#dddddd';
+    ctx.fillRect(-30, -22, 12, 8);
+    ctx.fillRect(-30, 8, 12, 8);
+
+    // Skull cracks & eye sockets
+    ctx.fillStyle = '#000000';
+    ctx.beginPath();
+    ctx.arc(4, -7, 6, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Glowing Eye inside socket
+    if (gb.firing || gb.chargeProgress > 0.3) {
+      ctx.fillStyle = gb.firing ? '#00f6ff' : '#ff3333';
+      ctx.beginPath();
+      ctx.arc(5, -7, 3, 0, Math.PI * 2);
+      ctx.fill();
+    }
+
+    // Nasal cavity
+    ctx.fillStyle = '#000000';
+    ctx.beginPath();
+    ctx.moveTo(15, -3);
+    ctx.lineTo(20, 1);
+    ctx.lineTo(13, 1);
+    ctx.closePath();
+    ctx.fill();
+
+    ctx.restore();
+  }
+
+  // Bone Renderer (White or Blue/Cyan, or custom PNG from GAME_CONFIG.images)
+  function drawBone(b) {
+    ctx.save();
+    const customBoneImg = b.type === 'blue' ? loadedImages.boneBlue : loadedImages.boneWhite;
+    if (isImgReady(customBoneImg)) {
+      // Tilt white bones (kebab) slightly for better bone-like look
+      if (b.type !== 'blue') {
+        const cx = b.x + b.w / 2;
+        const cy = b.y + b.h / 2;
+        ctx.translate(cx, cy);
+        ctx.rotate(-0.55); // ~ -31 degrees tilt
+        ctx.drawImage(customBoneImg, -b.w / 2, -b.h / 2, b.w, b.h);
+      } else {
+        ctx.drawImage(customBoneImg, Math.round(b.x), Math.round(b.y), Math.round(b.w), Math.round(b.h));
+      }
+      ctx.restore();
+      return;
+    }
+
+    const color = b.type === 'blue' ? '#00f6ff' : '#ffffff';
+    ctx.fillStyle = color;
+
+    if (b.w >= b.h) {
+      // Horizontal Bone
+      const shaftH = Math.max(4, b.h - 6);
+      const yOff = (b.h - shaftH) / 2;
+      ctx.fillRect(b.x + 4, b.y + yOff, Math.max(2, b.w - 8), shaftH);
+      // Left & right caps
+      ctx.fillRect(b.x, b.y, 6, b.h);
+      ctx.fillRect(b.x + b.w - 6, b.y, 6, b.h);
+    } else {
+      // Vertical Bone
+      const shaftW = Math.max(4, b.w - 6);
+      const xOff = (b.w - shaftW) / 2;
+      ctx.fillRect(b.x + xOff, b.y + 4, shaftW, Math.max(2, b.h - 8));
+      // Top & bottom caps
+      ctx.fillRect(b.x, b.y, b.w, 6);
+      ctx.fillRect(b.x, b.y + b.h - 6, b.w, 6);
+    }
+    ctx.restore();
+  }
+
+  // Speech Bubble Renderer
+  function drawSpeechBubble(x, y, text) {
+    if (!text) return;
+    const lines = text.split('\n');
+    const padX = 14;
+    const padY = 12;
+    const lineH = 18;
+    ctx.font = '12px "Press Start 2P", monospace';
+
+    let maxW = 140;
+    for (const l of lines) {
+      const m = ctx.measureText(l).width;
+      if (m > maxW) maxW = m;
+    }
+
+    const boxW = maxW + padX * 2;
+    const boxH = lines.length * lineH + padY * 2;
+
+    ctx.save();
+    ctx.fillStyle = '#ffffff';
+    ctx.strokeStyle = '#000000';
+    ctx.lineWidth = 3;
+
+    // Rounded bubble
+    const r = 10;
+    ctx.beginPath();
+    ctx.moveTo(x + r, y);
+    ctx.lineTo(x + boxW - r, y);
+    ctx.quadraticCurveTo(x + boxW, y, x + boxW, y + r);
+    ctx.lineTo(x + boxW, y + boxH - r);
+    ctx.quadraticCurveTo(x + boxW, y + boxH, x + boxW - r, y + boxH);
+    ctx.lineTo(x + r, y + boxH);
+    ctx.quadraticCurveTo(x, y + boxH, x, y + boxH - r);
+    ctx.lineTo(x, y + r);
+    ctx.quadraticCurveTo(x, y, x + r, y);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+
+    // Pointer triangle pointing left toward Boss
+    ctx.fillStyle = '#ffffff';
+    ctx.beginPath();
+    ctx.moveTo(x + 2, y + 22);
+    ctx.lineTo(x - 16, y + 30);
+    ctx.lineTo(x + 2, y + 38);
+    ctx.closePath();
+    ctx.fill();
+
+    // Text
+    ctx.fillStyle = '#000000';
+    for (let i = 0; i < lines.length; i++) {
+      ctx.fillText(lines[i], x + padX, y + padY + 13 + i * lineH);
+    }
+    ctx.restore();
+  }
+
+  // =========================================================================
+  // 4. GAME STATE & CORE ENGINE
+  // =========================================================================
+  const canvas = document.getElementById('gameCanvas');
+  const ctx = canvas.getContext('2d');
+
+  // Logical coordinate system: 800 x 600
+  const W = 800;
+  const H = 600;
+
+  const game = {
+    time: 0,
+    state: 'INTRO_DIALOGUE', // INTRO_DIALOGUE, MENU, FIGHT_BAR, PLAYER_STRIKE, ENEMY_DIALOGUE, ENEMY_TURN, MERCY_TRAP, SLEEP_END, VICTORY, TETO_VICTORY, GAME_OVER
+    phase: 1,
+    turn: 0,
+    attacksDealt: 0,
+    sparedOffered: false,
+    sansSleeping: false,
+    sleepPushProgress: 0,
+
+    // Player stats
+    hp: 92,
+    maxHp: 92,
+    kr: 0,
+    krTickTimer: 0,
+    soul: {
+      x: 400,
+      y: 350,
+      vx: 0,
+      vy: 0,
+      radius: 7,
+      mode: 'RED', // 'RED' or 'BLUE'
+      gravityDir: 'DOWN', // 'DOWN', 'UP', 'LEFT', 'RIGHT'
+      grounded: false,
+      jumpHeld: false,
+      speed: 195,
+      onPlatform: null
+    },
+
+    // Battle Box (smoothly animated)
+    box: { x: 110, y: 260, w: 580, h: 150 },
+    targetBox: { x: 110, y: 260, w: 580, h: 150 },
+
+    // Menu Navigation
+    menuIdx: 0, // 0: FIGHT, 1: ACT, 2: ITEM, 3: MERCY
+    subMenu: null, // null, 'FIGHT', 'ACT', 'ITEM', 'MERCY'
+    subIdx: 0,
+    items: [],
+
+    // Narrator / Flavor text
+    flavorText: '',
+    displayedText: '',
+    textTimer: 0,
+    textDone: false,
+    postTextCallback: null,
+
+    // Boss state
+    sans: {
+      x: 400,
+      y: 145,
+      eyeState: 'normal',
+      sweat: false,
+      dodgeX: 0,
+      targetDodgeX: 0,
+      slashed: false,
+      armRaise: null,
+      speech: '',
+      speechTimer: 0
+    },
+
+    // Fight timing bar
+    fightBar: {
+      active: false,
+      pos: 0,
+      dir: 1,
+      speed: 520,
+      hitResult: null,
+      timer: 0
+    },
+
+    // Invulnerability grace timer (reduced damage intake)
+    invulnTimer: 0,
+
+    // Active Wave Hazards
+    waveTimer: 0,
+    waveDuration: 6,
+    waveScript: null,
+    bones: [],
+    blasters: [],
+    platforms: [],
+    warnings: [],
+    menuBones: [],
+    screenShake: 0,
+    flashAlpha: 0,
+    shards: []
+  };
+
+  function setBox(x, y, w, h) {
+    game.targetBox = { x, y, w, h };
+  }
+
+  function startTypewriter(text, cb = null, isSans = false) {
+    game.flavorText = text;
+    game.displayedText = '';
+    game.textTimer = 0;
+    game.textDone = false;
+    game.postTextCallback = cb;
+    game.isSansSpeaking = isSans;
+  }
+
+  function resetGame(startAtPhase2 = false) {
+    sfx.stopBGM();
+    hideEndingVideos();
+    game.state = 'INTRO_DIALOGUE';
+    game.phase = startAtPhase2 ? 2 : 1;
+    game.turn = startAtPhase2 ? 9 : 0;
+    game.attacksDealt = startAtPhase2 ? 12 : 0;
+    game.sparedOffered = false;
+    game.sansSleeping = false;
+    game.sleepPushProgress = 0;
+
+    game.hp = 92;
+    game.maxHp = 92;
+    game.kr = 0;
+    game.krTickTimer = 0;
+    game.invulnTimer = 0;
+
+    game.soul.x = 400;
+    game.soul.y = 335;
+    game.soul.vx = 0;
+    game.soul.vy = 0;
+    game.soul.mode = 'RED';
+    game.soul.gravityDir = 'DOWN';
+    game.soul.grounded = false;
+    game.soul.speed = 195;
+
+    game.items = GAME_CONFIG.items.map(item => ({
+      ...item,
+      imgObj: loadConfiguredImage(item.imageSrc)
+    }));
+    game.menuIdx = 0;
+    game.subMenu = null;
+    game.subIdx = 0;
+
+    game.bones = [];
+    game.blasters = [];
+    game.platforms = [];
+    game.warnings = [];
+    game.menuBones = [];
+    game.shards = [];
+    game.screenShake = 0;
+    game.flashAlpha = 0;
+
+    game.sans.eyeState = 'normal';
+    game.sans.sweat = startAtPhase2;
+    game.sans.dodgeX = 0;
+    game.sans.targetDodgeX = 0;
+    game.sans.slashed = false;
+    game.sans.armRaise = null;
+    game.sans.speech = '';
+
+    setBox(110, 260, 580, 150);
+
+    if (startAtPhase2) {
+      game.sans.speech = "alright.\nlet's skip to the\ngood part.";
+      sfx.sansVoice();
+      startTypewriter("* You feel your sins crawling on\n  your back.", () => {
+        game.sans.speech = '';
+        sfx.startBGM();
+        beginEnemyTurn(10);
+      });
+    } else {
+      game.sans.speech = GAME_CONFIG.dialogue.intro1;
+      sfx.sansVoice();
+      startTypewriter("* ...", () => {
+        game.sans.speech = GAME_CONFIG.dialogue.intro2;
+        sfx.sansVoice();
+        startTypewriter("* ...", () => {
+          game.sans.eyeState = 'dark';
+          game.sans.speech = GAME_CONFIG.dialogue.intro3;
+          sfx.sansVoice();
+          startTypewriter("* ...", () => {
+            game.sans.speech = '';
+            sfx.battleStart();
+            sfx.startBGM();
+            beginEnemyTurn(0); // Iconic Turn 0 Surprise Opening Attack!
+          });
+        });
+      });
+    }
+  }
+
+  // =========================================================================
+  // 5. WAVE & ATTACK PATTERNS (AUTHENTIC SANS BOSS MECHANICS)
+  // =========================================================================
+  function slamSoul(dir, force = 520) {
+    game.soul.mode = 'BLUE';
+    game.soul.gravityDir = dir;
+    game.soul.grounded = false;
+    game.sans.armRaise = dir;
+    setTimeout(() => { game.sans.armRaise = null; }, 260);
+
+    if (dir === 'DOWN') { game.soul.vy = force; game.soul.vx = 0; }
+    if (dir === 'UP') { game.soul.vy = -force; game.soul.vx = 0; }
+    if (dir === 'LEFT') { game.soul.vx = -force; game.soul.vy = 0; }
+    if (dir === 'RIGHT') { game.soul.vx = force; game.soul.vy = 0; }
+
+    setTimeout(() => {
+      sfx.slam();
+      game.screenShake = 8;
+    }, 110);
+  }
+
+  function spawnBone(x, y, w, h, vx = 0, vy = 0, type = 'white', life = 6) {
+    game.bones.push({ x, y, w, h, vx, vy, type, life });
+  }
+
+  function spawnPlatform(x, y, w, vx = 0, life = 6) {
+    game.platforms.push({ x, y, w, h: 8, vx, life });
+  }
+
+  function spawnWarning(x, y, w, h, duration = 0.35, color = 'rgba(255, 40, 40, 0.45)') {
+    game.warnings.push({ x, y, w, h, timer: duration, maxTimer: duration, color });
+  }
+
+  function spawnBlaster(startX, startY, targetX, targetY, angle, scale = 1.0, chargeTime = 0.65, fireTime = 0.38, beamWidth = 34) {
+    sfx.blasterCharge();
+    game.blasters.push({
+      x: startX,
+      y: startY,
+      targetX,
+      targetY,
+      angle,
+      scale,
+      chargeTime,
+      fireTime,
+      beamWidth,
+      timer: 0,
+      chargeProgress: 0,
+      firing: false,
+      beamAlpha: 0,
+      done: false
+    });
+  }
+
+  function beginEnemyTurn(waveId) {
+    game.state = 'ENEMY_TURN';
+    game.subMenu = null;
+    game.bones = [];
+    game.blasters = [];
+    game.platforms = [];
+    game.warnings = [];
+    game.menuBones = [];
+    game.waveTimer = 0;
+    game.sans.eyeState = 'glow';
+
+    // Default battle box for enemy waves
+    setBox(275, 235, 250, 175);
+    game.soul.x = 400;
+    game.soul.y = 325;
+
+    if (waveId === 0) {
+      // TURN 0: OPENING AMBUSH (Balanced so player has fair reaction time)
+      game.waveDuration = 8.4;
+      game.soul.mode = 'BLUE';
+      game.soul.gravityDir = 'DOWN';
+      slamSoul('DOWN', 480);
+
+      // Give player 0.65s warning before floor spikes rise
+      spawnWarning(275, 376, 250, 34, 0.65);
+
+      game.waveScript = (dt, t, prevT) => {
+        // 1. Floor bone trap after slam (0.65s)
+        if (prevT < 0.65 && t >= 0.65) {
+          spawnBone(275, 376, 250, 34, 0, 0, 'white', 0.75);
+        }
+        // 2. Switch to RED soul & sweep opposing bone walls with generous 66px gaps
+        if (prevT < 1.5 && t >= 1.5) {
+          game.soul.mode = 'RED';
+          for (let i = 0; i < 6; i++) {
+            const delay = i * 0.48;
+            const gapY = 262 + Math.sin(i * 1.15) * 32;
+            const gapH = 66;
+            setTimeout(() => {
+              if (game.state !== 'ENEMY_TURN') return;
+              // From right
+              spawnBone(545, 235, 16, gapY - 235, -175, 0, 'white', 2.4);
+              spawnBone(545, gapY + gapH, 16, 410 - (gapY + gapH), -175, 0, 'white', 2.4);
+              // From left
+              spawnBone(240, 235, 16, gapY - 235, 175, 0, 'white', 2.4);
+              spawnBone(240, gapY + gapH, 16, 410 - (gapY + gapH), 175, 0, 'white', 2.4);
+            }, delay * 1000);
+          }
+        }
+        // 3. Gaster Blaster Finale (telegraphed cleanly with safe lane)
+        if (prevT < 4.7 && t >= 4.7) {
+          spawnBlaster(150, 150, 210, 275, 0, 1.0, 0.78, 0.4, 28);
+          spawnBlaster(650, 480, 590, 370, Math.PI, 1.0, 0.78, 0.4, 28);
+        }
+        if (prevT < 5.75 && t >= 5.75) {
+          spawnBlaster(400, 100, 400, 175, Math.PI / 2, 1.0, 0.78, 0.4, 28);
+          spawnBlaster(400, 520, 400, 470, -Math.PI / 2, 1.0, 0.78, 0.4, 28);
+        }
+        if (prevT < 6.85 && t >= 6.85) {
+          spawnBlaster(170, 140, 235, 200, Math.PI / 4, 1.15, 0.85, 0.48, 36);
+          spawnBlaster(630, 140, 565, 200, (3 * Math.PI) / 4, 1.15, 0.85, 0.48, 36);
+        }
+      };
+    } else if (waveId === 1) {
+      // WAVE 1: Blue Soul Bone Hopping + Blue (Cyan) Bones
+      setBox(220, 255, 360, 155);
+      game.waveDuration = 7.2;
+      slamSoul('DOWN', 460);
+
+      game.waveScript = (dt, t, prevT) => {
+        const step = Math.floor(t / 0.85);
+        const prevStep = Math.floor(prevT / 0.85);
+        if (step > prevStep && t < 6.2) {
+          const isBlue = step % 3 === 2;
+          if (isBlue) {
+            // Tall cyan bone: DON'T MOVE!
+            spawnBone(590, 255, 18, 155, -210, 0, 'blue', 2.4);
+          } else {
+            // Low jumpable white bone + high ceiling bone
+            spawnBone(590, 372, 18, 38, -220, 0, 'white', 2.4);
+            spawnBone(590, 255, 18, 72, -220, 0, 'white', 2.4);
+          }
+        }
+      };
+    } else if (waveId === 2) {
+      // WAVE 2: Green Moving Platforms over Bone Floor
+      setBox(200, 235, 400, 175);
+      game.waveDuration = 8.0;
+      slamSoul('DOWN', 440);
+      spawnWarning(200, 384, 400, 26, 0.55);
+
+      // Initial safe platform under soul
+      spawnPlatform(355, 340, 90, 0, 2.2);
+
+      game.waveScript = (dt, t, prevT) => {
+        if (prevT < 0.55 && t >= 0.55) {
+          spawnBone(200, 384, 400, 26, 0, 0, 'white', 7.4);
+        }
+        const beat = Math.floor(t / 1.1);
+        const prevBeat = Math.floor(prevT / 1.1);
+        if (beat > prevBeat && t < 6.8) {
+          const py = beat % 2 === 0 ? 338 : 292;
+          spawnPlatform(610, py, 82, -165, 3.6);
+          if (beat % 2 === 1) {
+            spawnBone(625, 235, 14, 45, -165, 0, 'white', 3.6);
+          }
+        }
+      };
+    } else if (waveId === 3) {
+      // WAVE 3: 4-Directional Wall Slams
+      setBox(285, 225, 230, 185);
+      game.waveDuration = 7.6;
+      const dirs = ['DOWN', 'RIGHT', 'UP', 'LEFT', 'DOWN', 'UP'];
+      let slamIndex = 0;
+
+      game.waveScript = (dt, t, prevT) => {
+        const idx = Math.floor(t / 1.15);
+        if (idx >= slamIndex && slamIndex < dirs.length) {
+          const dir = dirs[slamIndex];
+          slamIndex++;
+          slamSoul(dir, 560);
+
+          if (dir === 'DOWN') {
+            spawnWarning(285, 382, 230, 28, 0.42);
+            setTimeout(() => spawnBone(285, 382, 230, 28, 0, 0, 'white', 0.52), 420);
+          } else if (dir === 'UP') {
+            spawnWarning(285, 225, 230, 28, 0.42);
+            setTimeout(() => spawnBone(285, 225, 230, 28, 0, 0, 'white', 0.52), 420);
+          } else if (dir === 'LEFT') {
+            spawnWarning(285, 225, 28, 185, 0.42);
+            setTimeout(() => spawnBone(285, 225, 28, 185, 0, 0, 'white', 0.52), 420);
+          } else if (dir === 'RIGHT') {
+            spawnWarning(487, 225, 28, 185, 0.42);
+            setTimeout(() => spawnBone(487, 225, 28, 185, 0, 0, 'white', 0.52), 420);
+          }
+        }
+      };
+    } else if (waveId === 4) {
+      // WAVE 4: Gaster Blaster Crossfire (Red Soul)
+      setBox(275, 230, 250, 180);
+      game.soul.mode = 'RED';
+      game.waveDuration = 7.5;
+
+      game.waveScript = (dt, t, prevT) => {
+        const beat = Math.floor(t / 1.15);
+        const prevBeat = Math.floor(prevT / 1.15);
+        if (beat > prevBeat && t < 6.4) {
+          if (beat % 2 === 1) {
+            // Horizontal pair
+            const y1 = 260 + ((beat * 37) % 110);
+            spawnBlaster(120, y1, 210, y1, 0, 0.95, 0.68, 0.34, 28);
+            spawnBlaster(680, y1 + 45 > 395 ? y1 - 45 : y1 + 45, 590, y1 + 45 > 395 ? y1 - 45 : y1 + 45, Math.PI, 0.95, 0.68, 0.34, 28);
+          } else {
+            // Vertical pair
+            const x1 = 310 + ((beat * 53) % 160);
+            spawnBlaster(x1, 100, x1, 175, Math.PI / 2, 0.95, 0.68, 0.34, 28);
+          }
+        }
+      };
+    } else if (waveId === 10) {
+      // PHASE 2 WAVE: Rapid Cuts (Jump cuts between distinct mini-attacks!)
+      setBox(265, 230, 270, 180);
+      game.waveDuration = 8.4;
+
+      game.waveScript = (dt, t, prevT) => {
+        // Cut 1 (0.0s): Slam down + jump bone
+        if (prevT === 0 && t > 0) {
+          slamSoul('DOWN', 520);
+          spawnBone(545, 372, 16, 38, -260, 0, 'white', 1.8);
+          spawnBone(240, 372, 16, 38, 260, 0, 'white', 1.8);
+        }
+        // Cut 2 (2.1s): Blackout cut -> Red Soul + Blaster X
+        if (prevT < 2.1 && t >= 2.1) {
+          game.flashAlpha = 1.0;
+          game.bones = [];
+          game.soul.mode = 'RED';
+          game.soul.x = 400;
+          game.soul.y = 320;
+          spawnBlaster(170, 140, 235, 200, Math.PI / 4, 1.0, 0.62, 0.32, 28);
+          spawnBlaster(630, 140, 565, 200, (3 * Math.PI) / 4, 1.0, 0.62, 0.32, 28);
+        }
+        // Cut 3 (4.2s): Blackout cut -> Slam Right + Wall Spikes + Blue Bone
+        if (prevT < 4.2 && t >= 4.2) {
+          game.flashAlpha = 1.0;
+          game.blasters = [];
+          slamSoul('RIGHT', 560);
+          spawnWarning(507, 230, 28, 180, 0.38);
+          setTimeout(() => spawnBone(507, 230, 28, 180, 0, 0, 'white', 0.55), 380);
+          spawnBone(265, 210, 270, 16, 0, 195, 'blue', 1.8);
+        }
+        // Cut 4 (6.3s): Blackout cut -> Dual Horizontal Blasters
+        if (prevT < 6.3 && t >= 6.3) {
+          game.flashAlpha = 1.0;
+          game.bones = [];
+          game.soul.mode = 'RED';
+          spawnBlaster(130, 265, 205, 265, 0, 1.0, 0.62, 0.35, 30);
+          spawnBlaster(670, 375, 595, 375, Math.PI, 1.0, 0.62, 0.35, 30);
+        }
+      };
+    } else if (waveId === 99) {
+      // FINAL SPECIAL ATTACK: Slam Gauntlet -> Blaster Spiral -> Exhaustion
+      setBox(275, 225, 250, 185);
+      game.waveDuration = 13.5;
+      const slamSeq = ['DOWN', 'LEFT', 'UP', 'RIGHT', 'DOWN', 'UP', 'LEFT', 'RIGHT'];
+      let sIdx = 0;
+
+      game.waveScript = (dt, t, prevT) => {
+        // Phase A (0 - 5.6s): Rapid directional slams
+        if (t < 5.6) {
+          const idx = Math.floor(t / 0.7);
+          if (idx >= sIdx && sIdx < slamSeq.length) {
+            const dir = slamSeq[sIdx];
+            sIdx++;
+            slamSoul(dir, 620);
+            if (dir === 'DOWN') {
+              spawnWarning(275, 384, 250, 26, 0.32);
+              setTimeout(() => spawnBone(275, 384, 250, 26, 0, 0, 'white', 0.36), 320);
+            } else if (dir === 'UP') {
+              spawnWarning(275, 225, 250, 26, 0.32);
+              setTimeout(() => spawnBone(275, 225, 250, 26, 0, 0, 'white', 0.36), 320);
+            } else if (dir === 'LEFT') {
+              spawnWarning(275, 225, 26, 185, 0.32);
+              setTimeout(() => spawnBone(275, 225, 26, 185, 0, 0, 'white', 0.36), 320);
+            } else if (dir === 'RIGHT') {
+              spawnWarning(499, 225, 26, 185, 0.32);
+              setTimeout(() => spawnBone(499, 225, 26, 185, 0, 0, 'white', 0.36), 320);
+            }
+          }
+        }
+        // Phase B (5.8s - 11.2s): Iconic Gaster Blaster Circle Finale!
+        if (prevT < 5.8 && t >= 5.8) {
+          game.bones = [];
+          game.warnings = [];
+          game.soul.mode = 'RED';
+          game.soul.x = 400;
+          game.soul.y = 318;
+        }
+        if (t >= 5.9 && t < 11.2) {
+          const step = Math.floor((t - 5.9) / 0.24);
+          const prevStep = Math.floor((prevT - 5.9) / 0.24);
+          if (step > prevStep) {
+            const angle = step * 0.46;
+            const dist = 215;
+            const tx = 400 + Math.cos(angle) * dist;
+            const ty = 318 + Math.sin(angle) * dist;
+            const sx = 400 + Math.cos(angle) * 430;
+            const sy = 318 + Math.sin(angle) * 430;
+            spawnBlaster(sx, sy, tx, ty, angle + Math.PI, 0.9, 0.56, 0.26, 26);
+          }
+        }
+        // Phase C (11.5s): Final exhausting slam
+        if (prevT < 11.5 && t >= 11.5) {
+          game.blasters = [];
+          slamSoul('DOWN', 420);
+          game.sans.sweat = true;
+        }
+      };
+    }
+  }
+
+  function finishEnemyTurn() {
+    game.bones = [];
+    game.blasters = [];
+    game.platforms = [];
+    game.warnings = [];
+    game.soul.mode = 'RED';
+    game.sans.armRaise = null;
+
+    if (game.turn === 99) {
+      // Survived the Special Attack -> Boss falls asleep!
+      game.state = 'SLEEP_END';
+      game.sansSleeping = true;
+      game.sans.eyeState = 'closed';
+      game.sans.speech = "huff... puff...\nall right. that's it.\nit's time for my\nspecial attack.\nare you ready?";
+      sfx.sansVoice();
+      startTypewriter("* ...", () => {
+        game.sans.speech = "here goes nothing.";
+        sfx.sansVoice();
+        startTypewriter("* ...", () => {
+          game.sans.eyeState = 'sleep';
+          game.sans.speech = "z z z . . .";
+          setBox(285, 255, 230, 150);
+          game.soul.x = 400;
+          game.soul.y = 330;
+          startTypewriter("* He's fast asleep.\n* Push the box to FIGHT!");
+        });
+      });
+      return;
+    }
+
+    game.turn++;
+    enterPlayerMenu();
+  }
+
+  function enterPlayerMenu() {
+    game.state = 'MENU';
+    game.subMenu = null;
+    game.sans.eyeState = 'normal';
+    game.sans.speech = '';
+    setBox(110, 260, 580, 150);
+
+    // Phase 2 Menu Bone Hazards!
+    game.menuBones = [];
+    if (game.phase === 2) {
+      game.menuBones.push({ x: 110, y: 452, w: 18, h: 42, vx: 135 });
+    }
+
+    const lines = GAME_CONFIG.dialogue.menuLines;
+    const line = game.phase === 2
+      ? "* The air crackles with dark\n  determination."
+      : lines[Math.min(game.attacksDealt, lines.length - 1)];
+
+    startTypewriter(line);
+  }
+
+  // =========================================================================
+  // 6. DAMAGE, KARMIC RETRIBUTION (KR) & PLAYER ACTIONS
+  // =========================================================================
+  function damagePlayer(amount = GAME_CONFIG.damagePerHit) {
+    if (game.state === 'GAME_OVER' || game.invulnTimer > 0) return;
+    game.invulnTimer = GAME_CONFIG.hitInvulnSeconds;
+    sfx.hurt();
+    game.screenShake = Math.max(game.screenShake, 2.5);
+
+    if (game.hp > 1) {
+      const dmg = Math.min(amount, game.hp - 1);
+      game.hp -= dmg;
+      game.kr = Math.min(game.hp - 1, game.kr + GAME_CONFIG.krPoisonPerHit);
+    } else if (game.kr > 0) {
+      game.kr = Math.max(0, game.kr - 1);
+    } else {
+      game.hp = 0;
+      triggerGameOver();
+    }
+  }
+
+  function triggerGameOver() {
+    game.state = 'GAME_OVER';
+    sfx.stopBGM();
+    sfx.soulShatter();
+    game.bones = [];
+    game.blasters = [];
+    game.platforms = [];
+    game.warnings = [];
+
+    // Create shattered heart pieces
+    game.shards = [];
+    for (let i = 0; i < 6; i++) {
+      const ang = (Math.PI * 2 * i) / 6 + 0.3;
+      game.shards.push({
+        x: game.soul.x,
+        y: game.soul.y,
+        vx: Math.cos(ang) * (110 + Math.random() * 80),
+        vy: Math.sin(ang) * (110 + Math.random() * 80) - 90
+      });
+    }
+  }
+
+  function triggerMercyTrap() {
+    game.state = 'MERCY_TRAP';
+    game.subMenu = null;
+    sfx.stopBGM();
+    game.sans.eyeState = 'wink';
+    game.sans.speech = "really...?\nyou're sparing me?\nfinally.\nbuddy, pal...";
+    sfx.sansVoice();
+    setBox(285, 255, 230, 150);
+    game.soul.x = 400;
+    game.soul.y = 330;
+
+    startTypewriter("* ...", () => {
+      game.sans.eyeState = 'dark';
+      game.sans.speech = "geeettttttt\ndunked on!!!";
+      sfx.sansVoice();
+      // Unavoidable bone cage
+      for (let x = 285; x < 515; x += 14) {
+        spawnBone(x, 255, 12, 150, 0, 0, 'white', 4);
+      }
+      setTimeout(() => {
+        game.hp = 0;
+        game.kr = 0;
+        triggerGameOver();
+      }, 1100);
+    });
+  }
+
+  function executePlayerAttack() {
+    game.state = 'PLAYER_STRIKE';
+    game.fightBar.active = false;
+    sfx.slash();
+
+    if (game.sansSleeping) {
+      // FINAL HIT!
+      game.sans.slashed = true;
+      game.sans.eyeState = 'closed';
+      game.screenShake = 14;
+      game.flashAlpha = 1.0;
+      setTimeout(() => {
+        game.sans.speech = "...\n...\n...so...\nguess that's it, huh?";
+        sfx.sansVoice();
+        startTypewriter("* ...", () => {
+          game.sans.speech = "just...\ndon't say i didn't\nwarn you.";
+          sfx.sansVoice();
+          startTypewriter("* ...", () => {
+            game.state = 'VICTORY';
+            showEndingVideo('victory');
+            startTypewriter(GAME_CONFIG.victoryEndingText);
+          });
+        });
+      }, 900);
+      return;
+    }
+
+    // He ALWAYS dodges until he falls asleep!
+    game.attacksDealt++;
+    game.sans.targetDodgeX = (game.attacksDealt % 2 === 0 ? 1 : -1) * 75;
+    game.fightBar.hitResult = 'MISS';
+    game.fightBar.timer = 0.85;
+
+    setTimeout(() => {
+      game.sans.targetDodgeX = 0;
+    }, 520);
+
+    setTimeout(() => {
+      advanceDialogueAfterAttack();
+    }, 950);
+  }
+
+  // TETO BUTTON: One-shots the boss and triggers the special ending!
+  function triggerTetoAttack() {
+    game.state = 'PLAYER_STRIKE';
+    game.subMenu = null;
+    game.fightBar.active = false;
+    sfx.stopBGM();
+    sfx.slash();
+    game.sans.slashed = true;
+    game.sans.eyeState = 'dark';
+    game.sans.sweat = true;
+    game.screenShake = 18;
+    game.flashAlpha = 1.0;
+
+    setTimeout(() => {
+      game.sans.speech = GAME_CONFIG.dialogue.tetoBossSpeech;
+      sfx.sansVoice();
+      startTypewriter("* ...", () => {
+        game.sans.speech = '';
+        game.state = 'TETO_VICTORY';
+        showEndingVideo('teto');
+        sfx.heal();
+        startTypewriter(GAME_CONFIG.dialogue.tetoEndingText);
+      });
+    }, 850);
+  }
+
+  function advanceDialogueAfterAttack() {
+    game.state = 'ENEMY_DIALOGUE';
+
+    if (game.phase === 1 && game.attacksDealt === 6 && !game.sparedOffered) {
+      // Halfway point: He offers fake mercy
+      game.sparedOffered = true;
+      sfx.stopBGM();
+      game.sans.sweat = true;
+      game.sans.eyeState = 'closed';
+      game.sans.speech = "huff... puff...\nall right. i'm tired\nof fighting.\ni'm sparing you now.";
+      sfx.sansVoice();
+      startTypewriter("* He is sparing you.", () => {
+        enterPlayerMenu();
+      });
+      return;
+    }
+
+    if (game.phase === 1 && game.attacksDealt >= 7) {
+      // Transition into Phase 2!
+      game.phase = 2;
+      game.sans.sweat = true;
+      game.sans.eyeState = 'dark';
+      game.sans.speech = GAME_CONFIG.dialogue.phase2Start;
+      sfx.sansVoice();
+      startTypewriter("* ...", () => {
+        sfx.startBGM();
+        beginEnemyTurn(10);
+      });
+      return;
+    }
+
+    if (game.phase === 2 && game.attacksDealt >= 12) {
+      // Trigger Final Special Attack!
+      game.turn = 99;
+      game.sans.eyeState = 'glow';
+      game.sans.speech = GAME_CONFIG.dialogue.specialAttack;
+      sfx.sansVoice();
+      startTypewriter("* ...", () => {
+        beginEnemyTurn(99);
+      });
+      return;
+    }
+
+    // Standard quips between attacks
+    const quips = GAME_CONFIG.dialogue.quips;
+    const q = quips[(game.attacksDealt - 1) % quips.length];
+    game.sans.speech = q;
+    sfx.sansVoice();
+
+    startTypewriter("* ...", () => {
+      const nextWave = game.phase === 2 ? 10 : ((game.attacksDealt - 1) % 4) + 1;
+      beginEnemyTurn(nextWave);
+    });
+  }
+
+  // =========================================================================
+  // 7. UPDATE LOOP (PHYSICS, COLLISIONS, AI, STATE MACHINE)
+  // =========================================================================
+  function update(dt) {
+    game.time += dt;
+
+    if (game.invulnTimer > 0) {
+      game.invulnTimer = Math.max(0, game.invulnTimer - dt);
+    }
+
+    // Smooth Battle Box Interpolation
+    const lerpSpeed = Math.min(1, dt * 14);
+    game.box.x += (game.targetBox.x - game.box.x) * lerpSpeed;
+    game.box.y += (game.targetBox.y - game.box.y) * lerpSpeed;
+    game.box.w += (game.targetBox.w - game.box.w) * lerpSpeed;
+    game.box.h += (game.targetBox.h - game.box.h) * lerpSpeed;
+
+    // Boss Dodge Lerp
+    game.sans.dodgeX += (game.sans.targetDodgeX - game.sans.dodgeX) * Math.min(1, dt * 16);
+
+    // Screen Shake & Flash Decay
+    if (game.screenShake > 0) game.screenShake = Math.max(0, game.screenShake - dt * 32);
+    if (game.flashAlpha > 0) game.flashAlpha = Math.max(0, game.flashAlpha - dt * 3.5);
+
+    // Karmic Retribution (KR) Poison Drain (gentler drain rate)
+    if (game.kr > 0 && game.hp > 1 && game.state !== 'GAME_OVER') {
+      game.krTickTimer += dt;
+      const drainRate = game.kr > 25 ? 0.35 : 0.6;
+      if (game.krTickTimer >= drainRate) {
+        game.krTickTimer = 0;
+        game.kr--;
+        game.hp = Math.max(1, game.hp - 1);
+      }
+    }
+
+    // Typewriter Effect
+    if (!game.textDone && game.flavorText) {
+      game.textTimer += dt;
+      const charsToShow = Math.floor(game.textTimer * 45);
+      if (charsToShow > game.displayedText.length) {
+        game.displayedText = game.flavorText.slice(0, charsToShow);
+        if (charsToShow % 2 === 0) sfx.narratorVoice();
+      }
+      if (game.displayedText.length >= game.flavorText.length) {
+        game.displayedText = game.flavorText;
+        game.textDone = true;
+      }
+    }
+
+    // Handle Dialogue Progression
+    if (['INTRO_DIALOGUE', 'ENEMY_DIALOGUE', 'MERCY_TRAP', 'VICTORY', 'TETO_VICTORY'].includes(game.state)) {
+      if (justPressed.cancel && !game.textDone) {
+        game.displayedText = game.flavorText;
+        game.textDone = true;
+      } else if (justPressed.confirm) {
+        if (!game.textDone) {
+          game.displayedText = game.flavorText;
+          game.textDone = true;
+        } else if (game.postTextCallback) {
+          const cb = game.postTextCallback;
+          game.postTextCallback = null;
+          cb();
+        } else if (game.state === 'VICTORY' || game.state === 'TETO_VICTORY') {
+          resetGame(false);
+        }
+      }
+    }
+
+    // Handle Sleep Finale (Player pushes box left to reach FIGHT button)
+    if (game.state === 'SLEEP_END') {
+      const moveSpeed = 160;
+      if (isDown('left')) {
+        game.soul.x -= moveSpeed * dt;
+        if (game.soul.x <= game.box.x + game.soul.radius + 4) {
+          // Push the battle box toward the FIGHT button!
+          game.targetBox.x = Math.max(85, game.targetBox.x - 135 * dt);
+          game.box.x = game.targetBox.x;
+        }
+      }
+      if (isDown('right')) game.soul.x += moveSpeed * dt;
+      if (isDown('up')) game.soul.y -= moveSpeed * dt;
+      if (isDown('down')) game.soul.y += moveSpeed * dt;
+
+      clampSoulToBox();
+
+      // Once box reaches FIGHT button area (x <= 155), allow pressing Z on FIGHT
+      if (game.box.x <= 155 && justPressed.confirm) {
+        executePlayerAttack();
+      }
+    }
+
+    // Handle Player Menu Navigation
+    if (game.state === 'MENU') {
+      updateMenuState(dt);
+    } else if (game.state === 'FIGHT_BAR' && game.fightBar.active) {
+      // Handle Fight Target Bar (only after MENU frame so same Z press doesn't instantly trigger)
+      game.fightBar.pos += game.fightBar.dir * game.fightBar.speed * dt;
+      if (game.fightBar.pos >= 540 || justPressed.confirm) {
+        executePlayerAttack();
+      }
+    }
+
+    // Handle Enemy Attack Wave
+    if (game.state === 'ENEMY_TURN') {
+      const prevT = game.waveTimer;
+      game.waveTimer += dt;
+
+      if (game.waveScript) {
+        game.waveScript(dt, game.waveTimer, prevT);
+      }
+
+      updateSoulPhysics(dt);
+      updateEntities(dt);
+
+      if (game.waveTimer >= game.waveDuration) {
+        finishEnemyTurn();
+      }
+    }
+
+    // Handle Game Over Shards
+    if (game.state === 'GAME_OVER') {
+      for (const s of game.shards) {
+        s.vy += 320 * dt;
+        s.x += s.vx * dt;
+        s.y += s.vy * dt;
+      }
+      if (justPressed.confirm) {
+        resetGame(false);
+      }
+    }
+
+    clearJustPressed();
+  }
+
+  function updateMenuState(dt) {
+    // Phase 2 Menu Bones sliding over buttons
+    for (const mb of game.menuBones) {
+      mb.x += mb.vx * dt;
+      if (mb.x > 670) mb.x = 110;
+    }
+
+    if (!game.subMenu) {
+      if (justPressed.left) {
+        game.menuIdx = (game.menuIdx + 3) % 4;
+        sfx.menuMove();
+      }
+      if (justPressed.right) {
+        game.menuIdx = (game.menuIdx + 1) % 4;
+        sfx.menuMove();
+      }
+
+      // Position soul on active button
+      const btnCenters = [155, 318, 482, 645];
+      game.soul.x = btnCenters[game.menuIdx] - 46;
+      game.soul.y = 472;
+
+      // Check if Phase 2 menu bone touches soul on the button
+      for (const mb of game.menuBones) {
+        if (Math.abs(game.soul.x - (mb.x + mb.w / 2)) < 14 && Math.abs(game.soul.y - (mb.y + mb.h / 2)) < 22) {
+          damagePlayer(1);
+        }
+      }
+
+      if (justPressed.confirm) {
+        sfx.menuSelect();
+        if (game.menuIdx === 0) {
+          // FIGHT
+          game.subMenu = 'FIGHT';
+          game.subIdx = 0;
+        } else if (game.menuIdx === 1) {
+          // ACT
+          game.subMenu = 'ACT';
+          game.subIdx = 0;
+        } else if (game.menuIdx === 2) {
+          // ITEM
+          if (game.items.length > 0) {
+            game.subMenu = 'ITEM';
+            game.subIdx = 0;
+          }
+        } else if (game.menuIdx === 3) {
+          // TETO (One-shots boss & plays special ending!)
+          triggerTetoAttack();
+        }
+      }
+    } else {
+      if (justPressed.cancel) {
+        game.subMenu = null;
+        sfx.menuMove();
+        return;
+      }
+
+      if (game.subMenu === 'FIGHT') {
+        game.soul.x = 152;
+        game.soul.y = 296;
+        if (justPressed.confirm) {
+          sfx.menuSelect();
+          game.subMenu = null;
+          game.state = 'FIGHT_BAR';
+          game.fightBar.active = true;
+          game.fightBar.pos = 0;
+          game.fightBar.hitResult = null;
+        }
+      } else if (game.subMenu === 'ACT') {
+        game.soul.x = 152;
+        game.soul.y = 296;
+        if (justPressed.confirm) {
+          sfx.menuSelect();
+          game.subMenu = null;
+          game.state = 'ENEMY_DIALOGUE';
+          startTypewriter("* ATK 1  DEF 1\n* The easiest enemy.\n* Can only deal 1 damage.", () => {
+            const nextWave = game.phase === 2 ? 10 : (game.turn % 4) + 1;
+            beginEnemyTurn(nextWave);
+          });
+        }
+      } else if (game.subMenu === 'ITEM') {
+        const count = game.items.length;
+        if (justPressed.right && game.subIdx + 1 < count) { game.subIdx++; sfx.menuMove(); }
+        if (justPressed.left && game.subIdx - 1 >= 0) { game.subIdx--; sfx.menuMove(); }
+        if (justPressed.down && game.subIdx + 2 < count) { game.subIdx += 2; sfx.menuMove(); }
+        if (justPressed.up && game.subIdx - 2 >= 0) { game.subIdx -= 2; sfx.menuMove(); }
+
+        const col = game.subIdx % 2;
+        const row = Math.floor(game.subIdx / 2);
+        game.soul.x = 152 + col * 265;
+        game.soul.y = 292 + row * 30;
+
+        if (justPressed.confirm) {
+          consumeSelectedItem();
+        }
+      }
+    }
+  }
+
+  function consumeSelectedItem() {
+    if (game.subIdx < 0 || game.subIdx >= game.items.length) return;
+    const item = game.items.splice(game.subIdx, 1)[0];
+    sfx.heal();
+    game.hp = Math.min(game.maxHp, game.hp + item.heal);
+    game.kr = 0;
+    if (item.speedBoost) game.soul.speed = 240;
+
+    game.subMenu = null;
+    game.state = 'ENEMY_DIALOGUE';
+    startTypewriter(item.desc, () => {
+      const nextWave = game.phase === 2 ? 10 : (game.turn % 4) + 1;
+      beginEnemyTurn(nextWave);
+    });
+  }
+
+  function updateSoulPhysics(dt) {
+    const s = game.soul;
+    const spd = isDown('cancel') ? s.speed * 0.52 : s.speed; // Hold X/Shift for precision slow-move
+
+    if (s.mode === 'RED') {
+      let mx = 0, my = 0;
+      if (isDown('left')) mx -= 1;
+      if (isDown('right')) mx += 1;
+      if (isDown('up')) my -= 1;
+      if (isDown('down')) my += 1;
+      if (mx !== 0 && my !== 0) {
+        mx *= 0.7071;
+        my *= 0.7071;
+      }
+      s.x += mx * spd * dt;
+      s.y += my * spd * dt;
+      s.vx = mx * spd;
+      s.vy = my * spd;
+      clampSoulToBox();
+    } else if (s.mode === 'BLUE') {
+      const gravity = 860;
+      const jumpVel = 345;
+      const gDir = s.gravityDir;
+
+      if (gDir === 'DOWN' || gDir === 'UP') {
+        // Horizontal control
+        let mx = 0;
+        if (isDown('left')) mx -= 1;
+        if (isDown('right')) mx += 1;
+        s.vx = mx * spd;
+
+        const jumpKey = gDir === 'DOWN' ? 'up' : 'down';
+        const gravSign = gDir === 'DOWN' ? 1 : -1;
+
+        if (isDown(jumpKey) && s.grounded) {
+          s.vy = -gravSign * jumpVel;
+          s.grounded = false;
+          s.jumpHeld = true;
+        }
+        // Variable jump height when releasing jump key early
+        if (!isDown(jumpKey) && s.jumpHeld) {
+          if ((gDir === 'DOWN' && s.vy < -90) || (gDir === 'UP' && s.vy > 90)) {
+            s.vy *= 0.45;
+          }
+          s.jumpHeld = false;
+        }
+        s.vy += gravSign * gravity * dt;
+      } else {
+        // Vertical control (Gravity LEFT or RIGHT)
+        let my = 0;
+        if (isDown('up')) my -= 1;
+        if (isDown('down')) my += 1;
+        s.vy = my * spd;
+
+        const jumpKey = gDir === 'RIGHT' ? 'left' : 'right';
+        const gravSign = gDir === 'RIGHT' ? 1 : -1;
+
+        if (isDown(jumpKey) && s.grounded) {
+          s.vx = -gravSign * jumpVel;
+          s.grounded = false;
+          s.jumpHeld = true;
+        }
+        if (!isDown(jumpKey) && s.jumpHeld) {
+          if ((gDir === 'RIGHT' && s.vx < -90) || (gDir === 'LEFT' && s.vx > 90)) {
+            s.vx *= 0.45;
+          }
+          s.jumpHeld = false;
+        }
+        s.vx += gravSign * gravity * dt;
+      }
+
+      s.x += s.vx * dt;
+      s.y += s.vy * dt;
+      s.grounded = false;
+      clampSoulToBox();
+    }
+  }
+
+  function clampSoulToBox() {
+    const s = game.soul;
+    const b = game.box;
+    const pad = s.radius + 3;
+
+    if (s.x < b.x + pad) {
+      s.x = b.x + pad;
+      if (s.mode === 'BLUE' && s.gravityDir === 'LEFT') { s.vx = 0; s.grounded = true; }
+    }
+    if (s.x > b.x + b.w - pad) {
+      s.x = b.x + b.w - pad;
+      if (s.mode === 'BLUE' && s.gravityDir === 'RIGHT') { s.vx = 0; s.grounded = true; }
+    }
+    if (s.y < b.y + pad) {
+      s.y = b.y + pad;
+      if (s.mode === 'BLUE' && s.gravityDir === 'UP') { s.vy = 0; s.grounded = true; }
+    }
+    if (s.y > b.y + b.h - pad) {
+      s.y = b.y + b.h - pad;
+      if (s.mode === 'BLUE' && s.gravityDir === 'DOWN') { s.vy = 0; s.grounded = true; }
+    }
+  }
+
+  function updateEntities(dt) {
+    const s = game.soul;
+
+    // 1. Green Moving Platforms
+    for (let i = game.platforms.length - 1; i >= 0; i--) {
+      const p = game.platforms[i];
+      if (!p) continue;
+      p.x += p.vx * dt;
+      p.life -= dt;
+      if (p.life <= 0) {
+        game.platforms.splice(i, 1);
+        continue;
+      }
+      // Landing check (only when falling downward)
+      if (s.mode === 'BLUE' && s.gravityDir === 'DOWN' && s.vy >= 0) {
+        const soulBottom = s.y + s.radius;
+        if (
+          s.x >= p.x - 4 &&
+          s.x <= p.x + p.w + 4 &&
+          soulBottom >= p.y &&
+          soulBottom <= p.y + 12
+        ) {
+          s.y = p.y - s.radius;
+          s.vy = 0;
+          s.grounded = true;
+          s.x += p.vx * dt; // Carry player horizontally
+        }
+      }
+    }
+
+    // 2. Warning Zones
+    for (let i = game.warnings.length - 1; i >= 0; i--) {
+      const w = game.warnings[i];
+      if (!w) continue;
+      w.timer -= dt;
+      if (w.timer <= 0) game.warnings.splice(i, 1);
+    }
+
+    // 3. Bones
+    const soulMoved = isDown('up') || isDown('down') || isDown('left') || isDown('right') || Math.abs(s.vx) > 8 || Math.abs(s.vy) > 8;
+    const hitRadius = 4.2; // Tight inner core hitbox matching Undertale's 8x8 soul center
+    for (let i = game.bones.length - 1; i >= 0; i--) {
+      const b = game.bones[i];
+      if (!b) continue;
+      b.x += b.vx * dt;
+      b.y += b.vy * dt;
+      b.life -= dt;
+      if (b.life <= 0) {
+        game.bones.splice(i, 1);
+        continue;
+      }
+
+      // Inset hitbox to match the bone shaft rather than wider flared end-caps
+      const isHoriz = b.w >= b.h;
+      const insetX = isHoriz ? 1.5 : 3.5;
+      const insetY = isHoriz ? 3.5 : 1.5;
+      const bx1 = b.x + insetX;
+      const by1 = b.y + insetY;
+      const bx2 = b.x + Math.max(insetX + 2, b.w - insetX);
+      const by2 = b.y + Math.max(insetY + 2, b.h - insetY);
+
+      if (
+        s.x + hitRadius > bx1 &&
+        s.x - hitRadius < bx2 &&
+        s.y + hitRadius > by1 &&
+        s.y - hitRadius < by2
+      ) {
+        if (b.type === 'white' || (b.type === 'blue' && soulMoved)) {
+          damagePlayer(1);
+          if (game.state !== 'ENEMY_TURN') return;
+        }
+      }
+    }
+
+    // 4. Gaster Blasters
+    for (let i = game.blasters.length - 1; i >= 0; i--) {
+      const gb = game.blasters[i];
+      if (!gb) continue;
+      gb.timer += dt;
+
+      // Smoothly fly into firing position
+      gb.x += (gb.targetX - gb.x) * Math.min(1, dt * 12);
+      gb.y += (gb.targetY - gb.y) * Math.min(1, dt * 12);
+
+      if (!gb.firing) {
+        gb.chargeProgress = Math.min(1, gb.timer / gb.chargeTime);
+        if (gb.timer >= gb.chargeTime) {
+          gb.firing = true;
+          gb.timer = 0;
+          gb.beamAlpha = 1.0;
+          sfx.blasterFire();
+          game.screenShake = Math.max(game.screenShake, 7);
+        }
+      } else {
+        gb.beamAlpha = Math.max(0, 1 - (gb.timer / gb.fireTime) * 0.65);
+        // Beam Ray-to-Point Distance Collision
+        if (gb.timer < gb.fireTime * 0.85) {
+          const dx = s.x - gb.x;
+          const dy = s.y - gb.y;
+          const cos = Math.cos(-gb.angle);
+          const sin = Math.sin(-gb.angle);
+          const localX = dx * cos - dy * sin;
+          const localY = dx * sin + dy * cos;
+
+          if (localX > 20 && localX < 960 && Math.abs(localY) < (gb.beamWidth * 0.44 + s.radius * 0.7)) {
+            damagePlayer(1);
+            if (game.state !== 'ENEMY_TURN') return;
+          }
+        }
+        if (gb.timer >= gb.fireTime) {
+          game.blasters.splice(i, 1);
+        }
+      }
+    }
+  }
+
+  // =========================================================================
+  // 8. RENDERING PIPELINE
+  // =========================================================================
+  function render() {
+    const th = GAME_CONFIG.theme;
+    ctx.save();
+    ctx.fillStyle = th.bgColor;
+    ctx.fillRect(0, 0, W, H);
+
+    // Apply Camera Screen Shake
+    if (game.screenShake > 0) {
+      const sx = (Math.random() - 0.5) * game.screenShake * 2;
+      const sy = (Math.random() - 0.5) * game.screenShake * 2;
+      ctx.translate(sx, sy);
+    }
+
+    if (game.state === 'GAME_OVER') {
+      renderGameOver();
+      ctx.restore();
+      return;
+    }
+
+    // 1. Draw Boss & Speech Bubble (or Custom Victory / Teto Ending Image)
+    const hasTetoImg = isImgReady(loadedImages.tetoEnding);
+    const hasVictoryImg = isImgReady(loadedImages.victory);
+    if (game.state === 'TETO_VICTORY' && hasTetoImg) {
+      ctx.save();
+      const vw = 230, vh = 180;
+      const vx = Math.round(W / 2 - vw / 2);
+      const vy = 45;
+      ctx.drawImage(loadedImages.tetoEnding, vx, vy, vw, vh);
+      ctx.strokeStyle = '#ff3366';
+      ctx.lineWidth = 3;
+      ctx.strokeRect(vx, vy, vw, vh);
+      ctx.restore();
+    } else if (game.state === 'VICTORY' && hasVictoryImg) {
+      ctx.save();
+      const vw = 220, vh = 175;
+      const vx = Math.round(W / 2 - vw / 2);
+      const vy = 48;
+      ctx.drawImage(loadedImages.victory, vx, vy, vw, vh);
+      ctx.strokeStyle = th.accentColor;
+      ctx.lineWidth = 3;
+      ctx.strokeRect(vx, vy, vw, vh);
+      ctx.restore();
+    } else {
+      drawSans(game.sans.x, game.sans.y, game.time, {
+        eyeState: game.sans.eyeState,
+        sweat: game.sans.sweat,
+        dodgeX: game.sans.dodgeX,
+        slashed: game.sans.slashed,
+        armRaise: game.sans.armRaise
+      });
+    }
+
+    if (game.sans.speech && game.state !== 'VICTORY' && game.state !== 'TETO_VICTORY') {
+      drawSpeechBubble(game.sans.x + 88, game.sans.y - 68, game.sans.speech);
+    }
+
+    // 2. Draw Battle Box
+    const b = game.box;
+    ctx.fillStyle = th.boxBgColor;
+    ctx.fillRect(b.x, b.y, b.w, b.h);
+    ctx.strokeStyle = th.boxBorderColor;
+    ctx.lineWidth = 5;
+    ctx.strokeRect(b.x, b.y, b.w, b.h);
+
+    // 3. Inside Battle Box Content
+    ctx.save();
+    ctx.beginPath();
+    ctx.rect(b.x + 2.5, b.y + 2.5, b.w - 5, b.h - 5);
+    ctx.clip();
+
+    // Warning Zones
+    for (const w of game.warnings) {
+      const pulse = 0.35 + Math.sin(game.time * 35) * 0.25;
+      ctx.fillStyle = `rgba(255, 30, 30, ${pulse})`;
+      ctx.fillRect(w.x, w.y, w.w, w.h);
+      ctx.strokeStyle = '#ff3333';
+      ctx.lineWidth = 2;
+      ctx.strokeRect(w.x, w.y, w.w, w.h);
+    }
+
+    // Green Moving Platforms
+    for (const p of game.platforms) {
+      ctx.fillStyle = '#00e640';
+      ctx.fillRect(p.x, p.y, p.w, p.h);
+    }
+
+    // Bones
+    for (const bone of game.bones) {
+      drawBone(bone);
+    }
+
+    // Text inside Box (Dialogue or Submenus)
+    if (['INTRO_DIALOGUE', 'ENEMY_DIALOGUE', 'MERCY_TRAP', 'VICTORY', 'TETO_VICTORY'].includes(game.state) || (game.state === 'MENU' && !game.subMenu)) {
+      renderBoxText(game.displayedText, b.x + 24, b.y + 38);
+    } else if (game.state === 'SLEEP_END') {
+      renderBoxText(game.displayedText, b.x + 20, b.y + 34);
+    } else if (game.state === 'MENU' && game.subMenu) {
+      renderSubMenu();
+    } else if (game.state === 'FIGHT_BAR' || game.state === 'PLAYER_STRIKE') {
+      renderFightTarget();
+    }
+
+    ctx.restore();
+
+    // 4. Gaster Blasters (rendered on top of box borders)
+    for (const gb of game.blasters) {
+      drawGasterBlaster(gb);
+    }
+
+    // 5. Player Soul
+    if (['ENEMY_TURN', 'MENU', 'MERCY_TRAP', 'SLEEP_END'].includes(game.state)) {
+      const soulColor = game.soul.mode === 'BLUE' ? '#003cff' : '#ff0000';
+      drawSoul(game.soul.x, game.soul.y, soulColor, 1.15);
+    }
+
+    // 6. Bottom Status Bar (CHARA LV 19 HP Bar + KR)
+    renderStatusHUD();
+
+    // 7. 4 Main Action Buttons (FIGHT, ACT, ITEM, TETO)
+    renderActionButtons();
+
+    // 8. Phase 2 Menu Bones over Buttons
+    for (const mb of game.menuBones) {
+      drawBone(mb);
+    }
+
+    // 9. Phase 2 Blackout Cut Flash
+    if (game.flashAlpha > 0) {
+      ctx.fillStyle = `rgba(0, 0, 0, ${game.flashAlpha})`;
+      ctx.fillRect(0, 0, W, H);
+    }
+
+    ctx.restore();
+  }
+
+  function renderBoxText(text, startX, startY) {
+    if (!text) return;
+    ctx.fillStyle = GAME_CONFIG.theme.textColor;
+    ctx.font = '16px "Press Start 2P", monospace';
+    const lines = text.split('\n');
+    for (let i = 0; i < lines.length; i++) {
+      ctx.fillText(lines[i], startX, startY + i * 28);
+    }
+  }
+
+  function renderSubMenu() {
+    const b = game.box;
+    ctx.fillStyle = GAME_CONFIG.theme.textColor;
+    ctx.font = '16px "Press Start 2P", monospace';
+
+    if (game.subMenu === 'FIGHT') {
+      ctx.fillText('* ' + GAME_CONFIG.bossName, b.x + 65, b.y + 42);
+      // HP bar preview
+      ctx.fillStyle = '#00ff00';
+      ctx.fillRect(b.x + 280, b.y + 27, 110, 16);
+    } else if (game.subMenu === 'ACT') {
+      ctx.fillText('* Check', b.x + 65, b.y + 42);
+    } else if (game.subMenu === 'ITEM') {
+      for (let i = 0; i < game.items.length; i++) {
+        const item = game.items[i];
+        const col = i % 2;
+        const row = Math.floor(i / 2);
+        const ix = b.x + 62 + col * 265;
+        const iy = b.y + 38 + row * 30;
+
+        // Draw optional food/item image icon if configured in GAME_CONFIG.items
+        if (isImgReady(item.imgObj)) {
+          ctx.drawImage(item.imgObj, ix - 2, iy - 17, 20, 20);
+          ctx.fillText(item.name, ix + 24, iy);
+        } else {
+          ctx.fillText('* ' + item.name, ix, iy);
+        }
+      }
+    }
+  }
+
+  function renderFightTarget() {
+    const b = game.box;
+    // Classic elliptical target eye graphic
+    ctx.save();
+    ctx.strokeStyle = '#3366ff';
+    ctx.lineWidth = 3;
+    ctx.beginPath();
+    ctx.ellipse(b.x + b.w / 2, b.y + b.h / 2, b.w * 0.44, b.h * 0.38, 0, 0, Math.PI * 2);
+    ctx.stroke();
+
+    ctx.strokeStyle = '#00ff66';
+    ctx.beginPath();
+    ctx.ellipse(b.x + b.w / 2, b.y + b.h / 2, b.w * 0.22, b.h * 0.34, 0, 0, Math.PI * 2);
+    ctx.stroke();
+
+    // Sweeping vertical hit bar
+    const barX = b.x + 20 + game.fightBar.pos;
+    ctx.fillStyle = '#ffffff';
+    ctx.fillRect(barX, b.y + 8, 10, b.h - 16);
+
+    if (game.fightBar.hitResult === 'MISS') {
+      ctx.fillStyle = '#bbbbbb';
+      ctx.font = 'bold 26px "Press Start 2P", monospace';
+      ctx.fillText('MISS', game.sans.x - 52, game.sans.y - 84);
+    }
+    ctx.restore();
+  }
+
+  function renderStatusHUD() {
+    const th = GAME_CONFIG.theme;
+    const y = 434;
+    ctx.fillStyle = th.textColor;
+    ctx.font = '15px "Press Start 2P", monospace';
+    ctx.fillText(`${GAME_CONFIG.playerName}   LV 19`, 110, y);
+
+    ctx.font = '11px "Press Start 2P", monospace';
+    ctx.fillText('HP', 345, y - 2);
+
+    // HP Bar
+    const barX = 378;
+    const barY = y - 16;
+    const barW = 110;
+    const barH = 20;
+
+    // Missing HP
+    ctx.fillStyle = th.hpMissingColor;
+    ctx.fillRect(barX, barY, barW, barH);
+
+    // Current HP
+    const hpRatio = Math.max(0, game.hp / game.maxHp);
+    ctx.fillStyle = th.hpFullColor;
+    ctx.fillRect(barX, barY, barW * hpRatio, barH);
+
+    // KR segment on the right end of current HP
+    if (game.kr > 0) {
+      const krRatio = Math.min(hpRatio, game.kr / game.maxHp);
+      ctx.fillStyle = th.krColor;
+      ctx.fillRect(barX + barW * (hpRatio - krRatio), barY, barW * krRatio, barH);
+    }
+
+    // KR Label & Numeric HP
+    ctx.fillStyle = game.kr > 0 ? th.krColor : th.textColor;
+    ctx.font = '13px "Press Start 2P", monospace';
+    ctx.fillText('KR', barX + barW + 12, y - 1);
+
+    ctx.font = '15px "Press Start 2P", monospace';
+    const hpStr = `${String(game.hp).padStart(2, '0')} / ${game.maxHp}`;
+    ctx.fillText(hpStr, barX + barW + 52, y);
+  }
+
+  function renderActionButtons() {
+    const th = GAME_CONFIG.theme;
+    const labels = ['FIGHT', 'ACT', 'ITEM', 'TETO'];
+    const centers = [155, 318, 482, 645];
+    const btnW = 132;
+    const btnH = 44;
+    const btnY = 450;
+
+    for (let i = 0; i < 4; i++) {
+      const active = (game.state === 'MENU' && !game.subMenu && game.menuIdx === i) ||
+                     (game.state === 'SLEEP_END' && i === 0 && game.box.x <= 155);
+      const isTeto = i === 3;
+      const color = active ? th.accentColor : (isTeto ? '#ff3366' : th.buttonColor);
+
+      ctx.strokeStyle = color;
+      ctx.lineWidth = 3;
+      ctx.strokeRect(centers[i] - btnW / 2, btnY, btnW, btnH);
+
+      ctx.fillStyle = color;
+      ctx.font = '15px "Press Start 2P", monospace';
+      ctx.fillText(labels[i], centers[i] - 32, btnY + 29);
+    }
+  }
+
+  function renderGameOver() {
+    const th = GAME_CONFIG.theme;
+    ctx.fillStyle = th.textColor;
+    ctx.font = '44px "Press Start 2P", monospace';
+    ctx.fillText('GAME OVER', 202, 115);
+
+    if (isImgReady(loadedImages.gameOver)) {
+      const lw = 200, lh = 160;
+      const lx = Math.round(W / 2 - lw / 2);
+      const ly = 145;
+      ctx.drawImage(loadedImages.gameOver, lx, ly, lw, lh);
+      ctx.strokeStyle = '#ff0000';
+      ctx.lineWidth = 3;
+      ctx.strokeRect(lx, ly, lw, lh);
+    } else {
+      for (const s of game.shards) {
+        ctx.fillStyle = '#ff0000';
+        ctx.fillRect(s.x - 4, s.y - 4, 8, 8);
+      }
+    }
+
+    ctx.fillStyle = th.textColor;
+    ctx.font = '15px "Press Start 2P", monospace';
+    const loseLines = GAME_CONFIG.dialogue.gameOverEndingText.split('\n');
+    for (let i = 0; i < loseLines.length; i++) {
+      ctx.fillText(loseLines[i], 165, 345 + i * 32);
+    }
+
+    ctx.fillStyle = th.accentColor;
+    ctx.font = '13px "Press Start 2P", monospace';
+    ctx.fillText('[ Click or Press Z to Try Again ]', 182, 485);
+  }
+
+  // =========================================================================
+  // 9. DIRECT CANVAS CLICK / TAP NAVIGATION (CLICK ANY UI BUTTON OR MENU!)
+  // =========================================================================
+  function getCanvasLogicalCoords(clientX, clientY) {
+    const rect = canvas.getBoundingClientRect();
+    return {
+      x: ((clientX - rect.left) / rect.width) * W,
+      y: ((clientY - rect.top) / rect.height) * H
+    };
+  }
+
+  function handleCanvasClick(clientX, clientY) {
+    sfx.init();
+    const { x, y } = getCanvasLogicalCoords(clientX, clientY);
+
+    // 1. Advance dialogues or restart on Game Over / Victory / Teto Ending
+    if (['INTRO_DIALOGUE', 'ENEMY_DIALOGUE', 'MERCY_TRAP', 'VICTORY', 'TETO_VICTORY', 'GAME_OVER'].includes(game.state)) {
+      setInput('confirm', true);
+      setTimeout(() => setInput('confirm', false), 40);
+      return;
+    }
+
+    // 2. Stop sliding FIGHT_BAR when clicking inside battle box
+    if (game.state === 'FIGHT_BAR' && game.fightBar.active) {
+      executePlayerAttack();
+      return;
+    }
+
+    // 3. Sleep Finale: clicking FIGHT button finishes the fight once pushed close
+    if (game.state === 'SLEEP_END') {
+      if (y >= 445 && y <= 500 && x >= 85 && x <= 225 && game.box.x <= 155) {
+        executePlayerAttack();
+      }
+      return;
+    }
+
+    // 4. Player Menu: Click any of the 4 bottom buttons (FIGHT, ACT, ITEM, TETO)
+    if (game.state === 'MENU') {
+      const centers = [155, 318, 482, 645];
+      const btnW = 132;
+      const btnH = 44;
+      const btnY = 450;
+
+      if (y >= btnY && y <= btnY + btnH) {
+        for (let i = 0; i < 4; i++) {
+          if (x >= centers[i] - btnW / 2 && x <= centers[i] + btnW / 2) {
+            game.menuIdx = i;
+            sfx.menuSelect();
+            if (i === 0) {
+              game.subMenu = 'FIGHT';
+              game.subIdx = 0;
+            } else if (i === 1) {
+              game.subMenu = 'ACT';
+              game.subIdx = 0;
+            } else if (i === 2) {
+              if (game.items.length > 0) {
+                game.subMenu = 'ITEM';
+                game.subIdx = 0;
+              }
+            } else if (i === 3) {
+              triggerTetoAttack();
+            }
+            return;
+          }
+        }
+      }
+
+      // Click inside active Submenu options
+      const b = game.box;
+      if (game.subMenu && x >= b.x && x <= b.x + b.w && y >= b.y && y <= b.y + b.h) {
+        if (game.subMenu === 'FIGHT') {
+          sfx.menuSelect();
+          game.subMenu = null;
+          game.state = 'FIGHT_BAR';
+          game.fightBar.active = true;
+          game.fightBar.pos = 0;
+          game.fightBar.hitResult = null;
+        } else if (game.subMenu === 'ACT') {
+          sfx.menuSelect();
+          game.subMenu = null;
+          game.state = 'ENEMY_DIALOGUE';
+          startTypewriter("* ATK 1  DEF 1\n* The easiest enemy.\n* Can only deal 1 damage.", () => {
+            const nextWave = game.phase === 2 ? 10 : (game.turn % 4) + 1;
+            beginEnemyTurn(nextWave);
+          });
+        } else if (game.subMenu === 'ITEM') {
+          for (let i = 0; i < game.items.length; i++) {
+            const col = i % 2;
+            const row = Math.floor(i / 2);
+            const ix = b.x + 40 + col * 265;
+            const iy = b.y + 18 + row * 30;
+            if (x >= ix && x <= ix + 250 && y >= iy && y <= iy + 28) {
+              game.subIdx = i;
+              consumeSelectedItem();
+              return;
+            }
+          }
+        }
+      }
+    }
+  }
+
+  canvas.addEventListener('pointerdown', (e) => {
+    handleCanvasClick(e.clientX, e.clientY);
+  });
+
+  // =========================================================================
+  // 10. MAIN ANIMATION LOOP & TOP CONTROLS
+  // =========================================================================
+  // 9. MAIN ANIMATION LOOP & TOP CONTROLS
+  // =========================================================================
+  document.getElementById('btn-mute').addEventListener('click', (e) => {
+    const muted = sfx.toggleMute();
+    e.target.textContent = `MUTE: ${muted ? 'ON' : 'OFF'}`;
+    if (!muted && ['MENU', 'ENEMY_TURN', 'ENEMY_DIALOGUE'].includes(game.state)) {
+      sfx.startBGM();
+    }
+    e.target.blur();
+  });
+
+  document.getElementById('btn-phase2').addEventListener('click', (e) => {
+    resetGame(true);
+    e.target.blur();
+  });
+
+  document.getElementById('btn-reset').addEventListener('click', (e) => {
+    resetGame(false);
+    e.target.blur();
+  });
+
+  let lastTime = performance.now();
+  function loop(now) {
+    const dt = Math.min(0.05, (now - lastTime) / 1000);
+    lastTime = now;
+
+    update(dt);
+    render();
+
+    requestAnimationFrame(loop);
+  }
+
+  window.onload = () => {
+    resetGame(false);
+    requestAnimationFrame(loop);
+  };
+})();
+</script>
+</body>
+</html>
