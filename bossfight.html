@@ -1334,40 +1334,41 @@
         }
       };
     } else if (waveId === 2) {
-      // WAVE 2: Dual-Sided Moving Platforms, Fragile Crumbling Platforms & Blue Bones
+      // WAVE 2: Scarcer, Faster Dual-Sided Platforms, Fragile Platforms & Blue Bones
       setBox(200, 235, 400, 175);
-      game.waveDuration = 9.0;
+      game.waveDuration = 9.5;
       slamSoul('DOWN', 500);
       spawnWarning(200, 382, 400, 28, 0.45);
 
-      // Initial safe platform under soul (fragile so you must jump onto incoming ones!)
-      spawnPlatform(350, 342, 92, 0, 2.5, true);
+      // Initial starter platform under soul (fragile so you must leap onto incoming scarce ones!)
+      spawnPlatform(356, 342, 82, 0, 2.2, true);
 
       game.waveScript = (dt, t, prevT) => {
         if (prevT < 0.45 && t >= 0.45) {
-          spawnBone(200, 382, 400, 28, 0, 0, 'white', 8.6);
+          spawnBone(200, 382, 400, 28, 0, 0, 'white', 9.1);
         }
-        const beat = Math.floor(t / 0.95);
-        const prevBeat = Math.floor(prevT / 0.95);
-        if (beat > prevBeat && t < 7.8) {
+        // Longer beat interval (1.35s) makes platforms much scarcer
+        const beat = Math.floor(t / 1.35);
+        const prevBeat = Math.floor(prevT / 1.35);
+        if (beat > prevBeat && t < 8.4) {
           const fromLeft = beat % 2 === 1;
           const py = beat % 3 === 0 ? 298 : 342;
-          const vx = fromLeft ? 165 : -165;
-          const startX = fromLeft ? 115 : 605;
+          const vx = fromLeft ? 235 : -235;
+          const startX = fromLeft ? 125 : 595;
           const isFragile = beat % 3 === 2;
 
-          spawnPlatform(startX, py, 86, vx, 4.4, isFragile);
+          spawnPlatform(startX, py, 76, vx, 3.2, isFragile);
 
-          // Ceiling bones that reach down low enough to actually threaten standing players
+          // Ceiling bones that force well-timed jumps
           if (py === 342) {
-            spawnBone(startX + 34, 235, 16, 78, vx, 0, 'white', 4.4);
+            spawnBone(startX + 30, 235, 16, 78, vx, 0, 'white', 3.2);
           } else {
-            spawnBone(startX + 34, 235, 16, 36, vx, 0, 'white', 4.4);
+            spawnBone(startX + 30, 235, 16, 36, vx, 0, 'white', 3.2);
           }
 
-          // Poison-blue (cyan) bone riding on top of every other platform (stand still to avoid!)
+          // Poison-blue (cyan) bone riding on top of platforms (stand still to avoid!)
           if (beat % 2 === 0 && !isFragile) {
-            spawnBone(startX + 36, py - 30, 14, 30, vx, 0, 'blue', 4.4);
+            spawnBone(startX + 31, py - 30, 14, 30, vx, 0, 'blue', 3.2);
           }
         }
       };
