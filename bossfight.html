@@ -1270,21 +1270,21 @@
         if (prevT < 0.45 && t >= 0.45) {
           spawnBone(275, 372, 250, 38, 0, 0, 'white', 0.85);
         }
-        // 2. Switch to RED soul & sweep faster opposing bone walls with tighter 52px gaps
+        // 2. Switch to RED soul & sweep manageable opposing bone walls with wider 68px gaps
         if (prevT < 1.35 && t >= 1.35) {
           game.soul.mode = 'RED';
-          for (let i = 0; i < 8; i++) {
-            const delay = i * 0.38;
-            const gapY = 262 + Math.sin(i * 1.25) * 36;
-            const gapH = 52;
+          for (let i = 0; i < 7; i++) {
+            const delay = i * 0.48;
+            const gapY = 266 + Math.sin(i * 1.15) * 32;
+            const gapH = 68;
             setTimeout(() => {
               if (game.state !== 'ENEMY_TURN') return;
               // From right
-              spawnBone(545, 235, 16, gapY - 235, -230, 0, 'white', 2.2);
-              spawnBone(545, gapY + gapH, 16, 410 - (gapY + gapH), -230, 0, 'white', 2.2);
+              spawnBone(545, 235, 16, gapY - 235, -165, 0, 'white', 2.8);
+              spawnBone(545, gapY + gapH, 16, 410 - (gapY + gapH), -165, 0, 'white', 2.8);
               // From left
-              spawnBone(240, 235, 16, gapY - 235, 230, 0, 'white', 2.2);
-              spawnBone(240, gapY + gapH, 16, 410 - (gapY + gapH), 230, 0, 'white', 2.2);
+              spawnBone(240, 235, 16, gapY - 235, 165, 0, 'white', 2.8);
+              spawnBone(240, gapY + gapH, 16, 410 - (gapY + gapH), 165, 0, 'white', 2.8);
             }, delay * 1000);
           }
         }
@@ -1303,47 +1303,48 @@
         }
       };
     } else if (waveId === 1) {
-      // WAVE 1: Faster Blue Soul Bone Hopping + Blue (Cyan) Bones
+      // WAVE 1: Balanced Blue Soul Bone Hopping + Blue (Cyan) Bones
       setBox(220, 255, 360, 155);
-      game.waveDuration = 7.4;
+      game.waveDuration = 7.6;
       slamSoul('DOWN', 520);
 
       game.waveScript = (dt, t, prevT) => {
-        const step = Math.floor(t / 0.65);
-        const prevStep = Math.floor(prevT / 0.65);
-        if (step > prevStep && t < 6.4) {
+        const step = Math.floor(t / 0.85);
+        const prevStep = Math.floor(prevT / 0.85);
+        if (step > prevStep && t < 6.6) {
           const isBlue = step % 3 === 2;
           if (isBlue) {
             // Tall cyan bone: DON'T MOVE!
-            spawnBone(590, 255, 18, 155, -275, 0, 'blue', 2.1);
+            spawnBone(590, 255, 18, 155, -185, 0, 'blue', 2.8);
           } else {
-            // Higher jumpable white bone + low ceiling bone
-            spawnBone(590, 366, 18, 44, -285, 0, 'white', 2.1);
-            spawnBone(590, 255, 18, 76, -285, 0, 'white', 2.1);
+            // Jumpable white bone + generous ceiling gap
+            spawnBone(590, 372, 18, 38, -195, 0, 'white', 2.8);
+            spawnBone(590, 255, 18, 56, -195, 0, 'white', 2.8);
           }
         }
       };
     } else if (waveId === 2) {
-      // WAVE 2: Faster Green Moving Platforms over Bone Floor
+      // WAVE 2: Fair Green Moving Platforms over Bone Floor (with ample headroom!)
       setBox(200, 235, 400, 175);
-      game.waveDuration = 8.2;
+      game.waveDuration = 8.4;
       slamSoul('DOWN', 500);
-      spawnWarning(200, 382, 400, 28, 0.42);
+      spawnWarning(200, 382, 400, 28, 0.45);
 
       // Initial safe platform under soul
-      spawnPlatform(355, 340, 82, 0, 1.9);
+      spawnPlatform(350, 342, 90, 0, 2.2);
 
       game.waveScript = (dt, t, prevT) => {
-        if (prevT < 0.42 && t >= 0.42) {
-          spawnBone(200, 382, 400, 28, 0, 0, 'white', 7.8);
+        if (prevT < 0.45 && t >= 0.45) {
+          spawnBone(200, 382, 400, 28, 0, 0, 'white', 8.0);
         }
-        const beat = Math.floor(t / 0.88);
-        const prevBeat = Math.floor(prevT / 0.88);
-        if (beat > prevBeat && t < 7.0) {
-          const py = beat % 2 === 0 ? 338 : 288;
-          spawnPlatform(610, py, 72, -215, 3.2);
-          if (beat % 2 === 1) {
-            spawnBone(625, 235, 14, 52, -215, 0, 'white', 3.2);
+        const beat = Math.floor(t / 1.05);
+        const prevBeat = Math.floor(prevT / 1.05);
+        if (beat > prevBeat && t < 7.2) {
+          const py = beat % 2 === 0 ? 342 : 302;
+          spawnPlatform(610, py, 86, -155, 4.0);
+          // Only spawn short ceiling bone on low platforms so you never get crushed on high ones
+          if (beat % 2 === 0) {
+            spawnBone(632, 235, 14, 42, -155, 0, 'white', 4.0);
           }
         }
       };
@@ -1400,16 +1401,35 @@
         }
       };
     } else if (waveId === 10) {
-      // PHASE 2 WAVE: Rapid Cuts (Faster jump cuts & heavier pressure!)
+      // PHASE 2 WAVE: Rapid Cuts (Balanced bone speeds & clear dodge windows)
       setBox(265, 230, 270, 180);
       game.waveDuration = 8.4;
 
       game.waveScript = (dt, t, prevT) => {
-        // Cut 1 (0.0s): Slam down + fast jump bones
+        // Cut 1 (0.0s): Slam down + jumpable bones
         if (prevT === 0 && t > 0) {
-          slamSoul('DOWN', 580);
-          spawnBone(545, 368, 16, 42, -310, 0, 'white', 1.8);
-          spawnBone(240, 368, 16, 42, 310, 0, 'white', 1.8);
+          slamSoul('DOWN', 560);
+          spawnBone(545, 372, 16, 38, -205, 0, 'white', 2.4);
+          spawnBone(240, 372, 16, 38, 205, 0, 'white', 2.4);
+        }
+        // Cut 2 (2.1s): Blackout cut -> Red Soul + Blaster X
+        if (prevT < 2.1 && t >= 2.1) {
+          game.flashAlpha = 1.0;
+          game.bones = [];
+          game.soul.mode = 'RED';
+          game.soul.x = 400;
+          game.soul.y = 320;
+          spawnBlaster(170, 140, 235, 200, Math.PI / 4, 1.05, 0.52, 0.3, 32);
+          spawnBlaster(630, 140, 565, 200, (3 * Math.PI) / 4, 1.05, 0.52, 0.3, 32);
+        }
+        // Cut 3 (4.2s): Blackout cut -> Slam Right + Wall Spikes + Blue Bone
+        if (prevT < 4.2 && t >= 4.2) {
+          game.flashAlpha = 1.0;
+          game.blasters = [];
+          slamSoul('RIGHT', 600);
+          spawnWarning(505, 230, 30, 180, 0.35);
+          setTimeout(() => spawnBone(505, 230, 30, 180, 0, 0, 'white', 0.45), 350);
+          spawnBone(265, 210, 270, 16, 0, 175, 'blue', 2.2);
         }
         // Cut 2 (2.1s): Blackout cut -> Red Soul + Blaster X + Center Blaster
         if (prevT < 2.1 && t >= 2.1) {
@@ -1456,21 +1476,21 @@
             sIdx++;
             slamSoul(dir, 660);
             if (dir === 'DOWN') {
-              spawnWarning(275, 382, 250, 28, 0.26);
-              setTimeout(() => spawnBone(275, 382, 250, 28, 0, 0, 'white', 0.34), 260);
+              spawnWarning(275, 382, 250, 28, 0.28);
+              setTimeout(() => spawnBone(275, 382, 250, 28, 0, 0, 'white', 0.4), 280);
             } else if (dir === 'UP') {
-              spawnWarning(275, 225, 250, 28, 0.26);
-              setTimeout(() => spawnBone(275, 225, 250, 28, 0, 0, 'white', 0.34), 260);
+              spawnWarning(275, 225, 250, 28, 0.28);
+              setTimeout(() => spawnBone(275, 225, 250, 28, 0, 0, 'white', 0.4), 280);
             } else if (dir === 'LEFT') {
-              spawnWarning(275, 225, 28, 185, 0.26);
-              setTimeout(() => spawnBone(275, 225, 28, 185, 0, 0, 'white', 0.34), 260);
+              spawnWarning(275, 225, 28, 185, 0.28);
+              setTimeout(() => spawnBone(275, 225, 28, 185, 0, 0, 'white', 0.4), 280);
             } else if (dir === 'RIGHT') {
-              spawnWarning(497, 225, 28, 185, 0.26);
-              setTimeout(() => spawnBone(497, 225, 28, 185, 0, 0, 'white', 0.34), 260);
+              spawnWarning(497, 225, 28, 185, 0.28);
+              setTimeout(() => spawnBone(497, 225, 28, 185, 0, 0, 'white', 0.4), 280);
             }
           }
         }
-        // Phase B (5.8s - 11.2s): Faster Gaster Blaster Circle Finale!
+        // Phase B (5.8s - 11.2s): High-Speed Gaster Blaster Spiral that reverses direction midway!
         if (prevT < 5.8 && t >= 5.8) {
           game.bones = [];
           game.warnings = [];
@@ -1479,16 +1499,30 @@
           game.soul.y = 318;
         }
         if (t >= 5.9 && t < 11.2) {
-          const step = Math.floor((t - 5.9) / 0.19);
-          const prevStep = Math.floor((prevT - 5.9) / 0.19);
+          const interval = 0.11; // Faster spawn cadence
+          const step = Math.floor((t - 5.9) / interval);
+          const prevStep = Math.floor((prevT - 5.9) / interval);
           if (step > prevStep) {
-            const angle = step * 0.48;
+            const midpointT = 8.55; // Halfway through the 5.3s blaster phase
+            const switchStep = Math.floor((midpointT - 5.9) / interval);
+            const angularStep = 0.44;
+            let angle;
+
+            if (step <= switchStep) {
+              // Clockwise spiral
+              angle = step * angularStep;
+            } else {
+              // Reverse to counter-clockwise spiral midway!
+              const peakAngle = switchStep * angularStep;
+              angle = peakAngle - (step - switchStep) * angularStep;
+            }
+
             const dist = 210;
             const tx = 400 + Math.cos(angle) * dist;
             const ty = 318 + Math.sin(angle) * dist;
             const sx = 400 + Math.cos(angle) * 430;
             const sy = 318 + Math.sin(angle) * 430;
-            spawnBlaster(sx, sy, tx, ty, angle + Math.PI, 0.95, 0.48, 0.25, 30);
+            spawnBlaster(sx, sy, tx, ty, angle + Math.PI, 0.95, 0.34, 0.19, 30);
           }
         }
         // Phase C (11.5s): Final exhausting slam
@@ -1517,7 +1551,7 @@
       game.sans.speech = "huff... puff...\nall right. that's it.\nit's time for my\nspecial attack.\nare you ready?";
       sfx.sansVoice();
       startTypewriter("* ...", () => {
-        game.sans.speech = "here goes nothing.";
+        game.sans.speech = "this is my special attack...\nnothing, its going to be my\nturn forever and theres nothing\nyou can do about it 🥹🥹🥹✡️";
         sfx.sansVoice();
         startTypewriter("* ...", () => {
           game.sans.eyeState = 'sleep';
