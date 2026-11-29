@@ -1287,7 +1287,7 @@
     setBox(275, 235, 250, 175);
     game.soul.x = 400;
     game.soul.y = 325;
-    game.soul.speed = waveId === 4 ? 285 : 195;
+    game.soul.speed = waveId === 4 ? 285 : (waveId === 2 ? 275 : 195);
 
     if (waveId === 0) {
       // TURN 0: OPENING AMBUSH (Faster, randomized gaps + targeted early blasters!)
@@ -1300,40 +1300,45 @@
       spawnWarning(275, 372, 250, 38, 0.42);
 
       game.waveScript = (dt, t, prevT) => {
-        // 1. Floor bone trap after slam (0.42s)
+        // 1. Floor spikes
         if (prevT < 0.42 && t >= 0.42) {
-          spawnBone(275, 372, 250, 38, 0, 0, 'white', 0.72);
+          spawnBone(275, 372, 250, 38, 0, 0, 'white', 0.65);
         }
-        // 2. Switch to RED soul & sweep faster, randomized opposing bone walls + early targeted blasters
+        // 2. Switch to RED soul & sweep staggered, dodgeable bone walls + early targeted blasters
         if (prevT < 1.15 && t >= 1.15) {
           game.soul.mode = 'RED';
+          let lastGapY = 315;
           for (let i = 0; i < 8; i++) {
-            const delay = i * 0.38;
-            const gapH = 60 + Math.floor(Math.random() * 14);
-            const gapY = 248 + Math.floor(Math.random() * (398 - gapH - 248));
-            const speed = 225 + Math.floor(Math.random() * 45);
-            const mode = Math.floor(Math.random() * 3); // 0: both sides, 1: from right, 2: from left
+            const delay = i * 0.44;
+            const gapH = 68;
+            // Clamp vertical shift from previous gap so the player can smoothly weave through every opening
+            const deltaY = (Math.random() - 0.5) * 76;
+            const gapY = Math.max(250, Math.min(395 - gapH, Math.round(lastGapY + deltaY)));
+            lastGapY = gapY;
+
+            const speed = 220;
+            // Alternate left and right walls cleanly so two walls never overlap in the middle
+            const fromRight = i % 2 === 0;
 
             setTimeout(() => {
               if (game.state !== 'ENEMY_TURN') return;
-              if (mode === 0 || mode === 1) {
+              if (fromRight) {
                 spawnBone(545, 235, 16, gapY - 235, -speed, 0, 'white', 2.3);
                 spawnBone(545, gapY + gapH, 16, 410 - (gapY + gapH), -speed, 0, 'white', 2.3);
-              }
-              if (mode === 0 || mode === 2) {
+              } else {
                 spawnBone(240, 235, 16, gapY - 235, speed, 0, 'white', 2.3);
                 spawnBone(240, gapY + gapH, 16, 410 - (gapY + gapH), speed, 0, 'white', 2.3);
               }
 
               // Spawn early Gaster Blasters that aim directly at the player's current soul position!
-              if (i === 1 || i === 3 || i === 5) {
+              if (i === 1 || i === 4) {
                 const randAngle = Math.random() * Math.PI * 2;
                 const tx = 400 + Math.cos(randAngle) * 195;
                 const ty = 322 + Math.sin(randAngle) * 175;
                 const sx = 400 + Math.cos(randAngle) * 380;
                 const sy = 322 + Math.sin(randAngle) * 340;
                 const aimAngle = Math.atan2(game.soul.y - ty, game.soul.x - tx);
-                spawnBlaster(sx, sy, tx, ty, aimAngle, 0.95, 0.4, 0.28, 28);
+                spawnBlaster(sx, sy, tx, ty, aimAngle, 0.95, 0.46, 0.28, 26);
               }
             }, delay * 1000);
           }
