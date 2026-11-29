@@ -544,14 +544,14 @@
       if (!btn || !title || !sub) return;
       if (isTetoUnlocked()) {
         btn.classList.add('unlocked');
-        title.textContent = 'Teto Button Unlocked!';
+        title.textContent = '👀';
         title.style.color = '#56d364';
-        sub.textContent = 'Active in Boss Fight (Click to lock)';
+        sub.textContent = 'watching your ghastly presence';
       } else {
         btn.classList.remove('unlocked');
-        title.textContent = 'Unlock Teto Button';
+        title.textContent = 'teto';
         title.style.color = '#ff80a0';
-        sub.textContent = 'Status: Locked in Boss Fight';
+        sub.textContent = 'im watching youuu';
       }
     }
 
@@ -559,8 +559,8 @@
       const next = !isTetoUnlocked();
       localStorage.setItem('teto_unlocked', next ? 'true' : 'false');
       updateTetoUnlockUI();
-      logActivity(next ? 'Unlocked Teto Button for Boss Fight' : 'Locked Teto Button');
-      showToast(next ? 'Teto Button unlocked in Boss Fight!' : 'Teto Button locked');
+      logActivity(next ? 'is that...' : 'Teto');
+      showToast(next ? 'omg teto plushyy🥹' : 'Teto');
     }
 
     function getVaultFiles() {
