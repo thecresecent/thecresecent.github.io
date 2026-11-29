@@ -266,7 +266,14 @@
     // --- CUSTOMIZABLE EATABLE ITEMS (Add imageSrc: 'your_food.png' to any item!) ---
     items: [
       { name: 'Pie', heal: 99, imageSrc: '', desc: '* Butterscotch-Cinnamon Pie.\n* All HP restored.' },
+      { name: 'Pie', heal: 99, imageSrc: '', desc: '* Butterscotch-Cinnamon Pie.\n* All HP restored.' },
       { name: 'Naan', heal: 40, imageSrc: '', desc: '* Naan. Recovered 40 HP!' },
+      { name: 'Naan', heal: 40, imageSrc: '', desc: '* Naan. Recovered 40 HP!' },
+      { name: 'Naan', heal: 40, imageSrc: '', desc: '* Naan. Recovered 40 HP!' },
+      { name: 'Naan', heal: 40, imageSrc: '', desc: '* Naan. Recovered 40 HP!' },
+      { name: 'Naan', heal: 40, imageSrc: '', desc: '* Naan. Recovered 40 HP!' },
+      { name: 'Kebab', heal: 60, imageSrc: 'Screenshot 2026-11-26 091058.png', desc: '* Kebab. Recovered 60 HP!' },
+      { name: 'Kebab', heal: 60, imageSrc: 'Screenshot 2026-11-26 091058.png', desc: '* Kebab. Recovered 60 HP!' },
       { name: 'Kebab', heal: 60, imageSrc: 'Screenshot 2026-11-26 091058.png', desc: '* Kebab. Recovered 60 HP!' }
     ],
 
@@ -1280,6 +1287,7 @@
     setBox(275, 235, 250, 175);
     game.soul.x = 400;
     game.soul.y = 325;
+    game.soul.speed = waveId === 4 ? 285 : 195;
 
     if (waveId === 0) {
       // TURN 0: OPENING AMBUSH (Faster, randomized gaps + targeted early blasters!)
@@ -1587,6 +1595,7 @@
     game.platforms = [];
     game.warnings = [];
     game.soul.mode = 'RED';
+    game.soul.speed = 195;
     game.sans.armRaise = null;
 
     if (game.turn === 99) {
@@ -2054,16 +2063,18 @@
             }
           }
           if (justPressed.up || justPressed.down) {
-            const next = game.subIdx >= 2 ? game.subIdx - 2 : game.subIdx + 2;
-            if (next < game.items.length) {
+            const next = justPressed.down ? game.subIdx + 2 : game.subIdx - 2;
+            if (next >= 0 && next < game.items.length) {
               game.subIdx = next;
               sfx.menuMove();
             }
           }
-          const col = game.subIdx % 2;
-          const row = Math.floor(game.subIdx / 2);
+          const pageStart = Math.floor(game.subIdx / 6) * 6;
+          const localIdx = game.subIdx - pageStart;
+          const col = localIdx % 2;
+          const row = Math.floor(localIdx / 2);
           game.soul.x = game.box.x + 42 + col * 265;
-          game.soul.y = game.box.y + 33 + row * 30;
+          game.soul.y = game.box.y + 33 + row * 32;
 
           if (justPressed.confirm) {
             sfx.menuSelect();
@@ -2513,12 +2524,21 @@
     } else if (game.subMenu === 'ACT') {
       ctx.fillText('* Check', game.box.x + 68, game.box.y + 44);
     } else if (game.subMenu === 'ITEM') {
-      for (let i = 0; i < game.items.length; i++) {
+      const pageStart = Math.floor(game.subIdx / 6) * 6;
+      const visibleItems = game.items.slice(pageStart, pageStart + 6);
+      for (let i = 0; i < visibleItems.length; i++) {
         const col = i % 2;
         const row = Math.floor(i / 2);
         const ix = game.box.x + 68 + col * 265;
-        const iy = game.box.y + 40 + row * 30;
-        ctx.fillText(`* ${game.items[i].name}`, ix, iy);
+        const iy = game.box.y + 40 + row * 32;
+        ctx.fillText(`* ${visibleItems[i].name}`, ix, iy);
+      }
+      if (game.items.length > 6) {
+        const pageNum = Math.floor(game.subIdx / 6) + 1;
+        const totalPages = Math.ceil(game.items.length / 6);
+        ctx.font = '12px "Press Start 2P", monospace';
+        ctx.fillStyle = '#aaaaaa';
+        ctx.fillText(`PAGE ${pageNum}/${totalPages}`, game.box.x + game.box.w - 135, game.box.y + game.box.h - 14);
       }
     }
   }
@@ -2569,7 +2589,17 @@
     // Platforms
     for (const p of game.platforms) {
       const shakeX = p.triggered ? (Math.random() - 0.5) * 4 : 0;
-      ctx.fillStyle = p.fragile ? '#ffaa00' : '#00dd33';
+      if (p.fragile) {
+        if (p.triggered) {
+          // Rapidly blink when triggered and about to break!
+          const blinkPhase = Math.floor((0.65 - p.breakTimer) * 28) % 2 === 0;
+          ctx.fillStyle = blinkPhase ? '#ffffff' : '#ff3300';
+        } else {
+          ctx.fillStyle = '#ffaa00';
+        }
+      } else {
+        ctx.fillStyle = '#00dd33';
+      }
       ctx.fillRect(p.x + shakeX, p.y, p.w, p.h);
     }
 
@@ -2750,13 +2780,15 @@
 
     // Allow clicking directly on ITEM options in the ITEM submenu
     if (game.state === 'MENU' && game.subMenu === 'ITEM') {
-      for (let i = 0; i < game.items.length; i++) {
+      const pageStart = Math.floor(game.subIdx / 6) * 6;
+      const visibleCount = Math.min(6, game.items.length - pageStart);
+      for (let i = 0; i < visibleCount; i++) {
         const col = i % 2;
         const row = Math.floor(i / 2);
         const ix = game.box.x + 40 + col * 265;
-        const iy = game.box.y + 20 + row * 30;
+        const iy = game.box.y + 20 + row * 32;
         if (cx >= ix && cx <= ix + 250 && cy >= iy && cy <= iy + 28) {
-          game.subIdx = i;
+          game.subIdx = pageStart + i;
           setInput('confirm', true);
           setTimeout(() => setInput('confirm', false), 40);
           return;
