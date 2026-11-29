@@ -451,7 +451,7 @@
         <div class="secret-card">
           <h3>Special Relic</h3>
           <p style="font-size:0.88rem; color:#9aa6b4; margin-bottom:14px; line-height:1.5;">
-            Activate the Teto Plush to unlock the secret <strong style="color:#ff80a0;">TETO</strong> button inside the Boss Fight.
+            Teto Plushy <strong style="color:#ff80a0;">🥹</strong> .
           </p>
           <button id="teto-unlock-btn" class="teto-unlock-btn" onclick="toggleTetoUnlock()">
             <img src="tetoplush.png" onerror="this.onerror=null;this.src='tetoplush.jpg';" alt="Teto Plush" class="teto-plush-thumb">
@@ -559,7 +559,7 @@
       const next = !isTetoUnlocked();
       localStorage.setItem('teto_unlocked', next ? 'true' : 'false');
       updateTetoUnlockUI();
-      logActivity(next ? 'is that...' : 'Teto');
+      logActivity(next ? 'plush' : 'plush2');
       showToast(next ? 'omg teto plushyy🥹' : 'Teto');
     }
 
