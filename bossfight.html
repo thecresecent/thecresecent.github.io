@@ -1254,8 +1254,8 @@
 
   function spawnBlaster(startX, startY, targetX, targetY, angle, scale = 1.0, chargeTime = 0.65, fireTime = 0.38, beamWidth = 34, damageMult = 1) {
     sfx.blasterCharge();
-    // Phase 2 and Special Attack blasters hit significantly harder
-    const effectiveMult = game.turn === 99 ? Math.max(damageMult, 3) : (game.phase === 2 ? Math.max(damageMult, 2.5) : damageMult);
+    // Phase 2 and Special Attack blasters hit harder, tuned so the final spiral stays fair
+    const effectiveMult = game.turn === 99 ? Math.max(damageMult, 2.2) : (game.phase === 2 ? Math.max(damageMult, 2.5) : damageMult);
     game.blasters.push({
       x: startX,
       y: startY,
@@ -1576,7 +1576,7 @@
 
             // Fire a randomly positioned targeted blaster on slam beats
             if (sIdx % 3 === 0 || Math.random() < 0.35) {
-              spawnTargetedBlaster(1.0, 0.42, 0.25, 28, 3);
+              spawnTargetedBlaster(1.0, 0.42, 0.25, 28, 2.2);
             }
           }
         }
@@ -1613,21 +1613,21 @@
             const ty = 318 + Math.sin(angle) * dist;
             const sx = 400 + Math.cos(angle) * 430;
             const sy = 318 + Math.sin(angle) * 430;
-            spawnBlaster(sx, sy, tx, ty, angle + Math.PI, 1.0, 0.32, 0.2, 28, 3.5);
+            spawnBlaster(sx, sy, tx, ty, angle + Math.PI, 1.0, 0.32, 0.2, 28, 2.4);
 
             // Every 10 spiral steps, 50% chance for a random perimeter blaster to snipe directly at your soul
             if (step % 10 === 5 && Math.random() < 0.5) {
-              spawnTargetedBlaster(0.95, 0.44, 0.24, 24, 3.5);
+              spawnTargetedBlaster(0.95, 0.44, 0.24, 24, 2.4);
             }
           }
         }
         // Phase C (12.4s): Closing 4-Blaster X-Pinch + Final Exhausting Slam
         if (prevT < 12.4 && t >= 12.4) {
           game.blasters = [];
-          spawnBlaster(150, 130, 225, 195, Math.PI / 4, 1.15, 0.4, 0.32, 34, 3.5);
-          spawnBlaster(650, 130, 575, 195, (3 * Math.PI) / 4, 1.15, 0.4, 0.32, 34, 3.5);
-          spawnBlaster(150, 505, 225, 440, -Math.PI / 4, 1.15, 0.4, 0.32, 34, 3.5);
-          spawnBlaster(650, 505, 575, 440, -(3 * Math.PI) / 4, 1.15, 0.4, 0.32, 34, 3.5);
+          spawnBlaster(150, 130, 225, 195, Math.PI / 4, 1.15, 0.4, 0.32, 34, 2.5);
+          spawnBlaster(650, 130, 575, 195, (3 * Math.PI) / 4, 1.15, 0.4, 0.32, 34, 2.5);
+          spawnBlaster(150, 505, 225, 440, -Math.PI / 4, 1.15, 0.4, 0.32, 34, 2.5);
+          spawnBlaster(650, 505, 575, 440, -(3 * Math.PI) / 4, 1.15, 0.4, 0.32, 34, 2.5);
         }
         if (prevT < 13.1 && t >= 13.1) {
           slamSoul('DOWN', 460);
