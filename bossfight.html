@@ -2103,10 +2103,30 @@
             });
           }
         } else if (game.subMenu === 'ITEM') {
-          if (justPressed.left || justPressed.right) {
-            const next = game.subIdx ^ 1;
-            if (next < game.items.length) {
-              game.subIdx = next;
+          const totalPages = Math.ceil(game.items.length / 6);
+          if (justPressed.right) {
+            if (game.subIdx % 2 === 0 && game.subIdx + 1 < game.items.length) {
+              game.subIdx += 1;
+              sfx.menuMove();
+            } else if (totalPages > 1) {
+              // Pressing Right on the right column flips to the next page!
+              const currentPage = Math.floor(game.subIdx / 6);
+              const nextPage = (currentPage + 1) % totalPages;
+              const row = Math.floor((game.subIdx % 6) / 2);
+              game.subIdx = Math.min(game.items.length - 1, nextPage * 6 + row * 2);
+              sfx.menuMove();
+            }
+          }
+          if (justPressed.left) {
+            if (game.subIdx % 2 === 1) {
+              game.subIdx -= 1;
+              sfx.menuMove();
+            } else if (totalPages > 1) {
+              // Pressing Left on the left column flips to the previous page!
+              const currentPage = Math.floor(game.subIdx / 6);
+              const prevPage = (currentPage - 1 + totalPages) % totalPages;
+              const row = Math.floor((game.subIdx % 6) / 2);
+              game.subIdx = Math.min(game.items.length - 1, prevPage * 6 + row * 2 + 1);
               sfx.menuMove();
             }
           }
@@ -2598,8 +2618,8 @@
         const pageNum = Math.floor(game.subIdx / 6) + 1;
         const totalPages = Math.ceil(game.items.length / 6);
         ctx.font = '12px "Press Start 2P", monospace';
-        ctx.fillStyle = '#aaaaaa';
-        ctx.fillText(`PAGE ${pageNum}/${totalPages}`, game.box.x + game.box.w - 135, game.box.y + game.box.h - 14);
+        ctx.fillStyle = '#ffff00';
+        ctx.fillText(`< PAGE ${pageNum}/${totalPages} >`, game.box.x + game.box.w - 165, game.box.y + game.box.h - 14);
       }
     }
   }
@@ -2839,8 +2859,19 @@
       }
     }
 
-    // Allow clicking directly on ITEM options in the ITEM submenu
+    // Allow clicking directly on ITEM options or PAGE toggle in the ITEM submenu
     if (game.state === 'MENU' && game.subMenu === 'ITEM') {
+      if (game.items.length > 6) {
+        const pageBoxX = game.box.x + game.box.w - 175;
+        const pageBoxY = game.box.y + game.box.h - 32;
+        if (cx >= pageBoxX && cx <= game.box.x + game.box.w - 8 && cy >= pageBoxY && cy <= game.box.y + game.box.h - 4) {
+          const totalPages = Math.ceil(game.items.length / 6);
+          const nextPage = (Math.floor(game.subIdx / 6) + 1) % totalPages;
+          game.subIdx = Math.min(game.items.length - 1, nextPage * 6);
+          sfx.menuMove();
+          return;
+        }
+      }
       const pageStart = Math.floor(game.subIdx / 6) * 6;
       const visibleCount = Math.min(6, game.items.length - pageStart);
       for (let i = 0; i < visibleCount; i++) {
