@@ -233,7 +233,9 @@
         "* Just keep attacking.",
         "* He can't keep dodging forever.\n* Keep going.",
         "* His movements are getting a\n  little slower.",
-        "* Reading his expression doesn't\n  seem possible."
+        "* Reading his expression doesn't\n  seem possible.",
+        "* Sweat is dripping down his\n  forehead.",
+        "* He's starting to look\n  exhausted."
       ],
       quips: [
         "what? you think i'm just\ngonna stand there and\ntake it?",
@@ -242,7 +244,22 @@
         "until suddenly,\neverything ends.",
         "heh heh heh...\nthat's your fault,\nisn't it?",
         "you can't understand\nhow this feels.",
-        "knowing that one day,\nwithout any warning...\nit's all going to be reset."
+        "knowing that one day,\nwithout any warning...\nit's all going to be reset.",
+        "honestly, it makes it\nkind of hard to give\nit my all.",
+        "...or is that just\na poor excuse for\nbeing lazy?",
+        "hell if i know.\nall i know is...\nseeing what comes next...",
+        "i can't afford not\nto care anymore."
+      ],
+      phase2Quips: [
+        "look at you,\nstill swinging.\nyou really don't know\nwhen to quit.",
+        "every dodge, every\nsecond you waste...\nit only makes things\nworse for you.",
+        "i've seen how this\nstory ends.\nand trust me,\nyou're not gonna like it.",
+        "getting tired yet?\nbecause i'm just\ngetting warmed up.",
+        "one more step and\nthere's no turning\nback from this.",
+        "huff... puff...\nyou're really making\nme work for this,\nhuh?",
+        "still standing?\nalright then...\nlet's see how you\nhandle THIS.",
+        "don't get cocky\njust because you\nsurvived that.",
+        "my turn isn't over\nuntil you stay down."
       ]
     },
 
@@ -1624,24 +1641,6 @@
   // =========================================================================
   // 6. DAMAGE, KARMIC RETRIBUTION (KR) & PLAYER ACTIONS
   // =========================================================================
-  function damagePlayer(amount = GAME_CONFIG.damagePerHit, krMult = 1) {
-    if (game.state === 'GAME_OVER' || game.invulnTimer > 0) return;
-    game.invulnTimer = GAME_CONFIG.hitInvulnSeconds;
-    sfx.hurt();
-    game.screenShake = Math.max(game.screenShake, 2.5);
-
-    if (game.hp > 1) {
-      const dmg = Math.min(amount, game.hp - 1);
-      game.hp -= dmg;
-      game.kr = Math.min(game.hp - 1, game.kr + GAME_CONFIG.krPoisonPerHit * krMult);
-    } else if (game.kr > 0) {
-      game.kr = Math.max(0, game.kr - 1);
-    } else {
-      game.hp = 0;
-      triggerGameOver();
-    }
-  }
-
   function triggerGameOver() {
     game.state = 'GAME_OVER';
     sfx.stopBGM();
@@ -1821,8 +1820,9 @@
     }
 
     // Standard quips between attacks
-    const quips = GAME_CONFIG.dialogue.quips;
-    const q = quips[(game.attacksDealt - 1) % quips.length];
+    const quips = game.phase === 2 ? GAME_CONFIG.dialogue.phase2Quips : GAME_CONFIG.dialogue.quips;
+    const qIndex = game.phase === 2 ? Math.max(0, game.attacksDealt - 8) : (game.attacksDealt - 1);
+    const q = quips[qIndex % quips.length];
     game.sans.speech = q;
     sfx.sansVoice();
 
@@ -1833,247 +1833,27 @@
   }
 
   // =========================================================================
-  // 7. UPDATE LOOP (PHYSICS, COLLISIONS, AI, STATE MACHINE)
+  // 6. DAMAGE, KARMIC RETRIBUTION (KR) & PLAYER ACTIONS
   // =========================================================================
-  function update(dt) {
-    game.time += dt;
+  function damagePlayer(amount = GAME_CONFIG.damagePerHit, krMult = 1) {
+    if (game.state === 'GAME_OVER' || game.invulnTimer > 0) return;
+    game.invulnTimer = GAME_CONFIG.hitInvulnSeconds;
+    sfx.hurt();
+    game.screenShake = Math.max(game.screenShake, 2.5);
 
-    if (game.invulnTimer > 0) {
-      game.invulnTimer = Math.max(0, game.invulnTimer - dt);
-    }
+    const phaseMult = game.phase === 1 ? 2 : 1;
+    const totalDmg = amount * phaseMult;
+    const totalKr = GAME_CONFIG.krPoisonPerHit * krMult * phaseMult;
 
-    // Smooth Battle Box Interpolation
-    const lerpSpeed = Math.min(1, dt * 14);
-    game.box.x += (game.targetBox.x - game.box.x) * lerpSpeed;
-    game.box.y += (game.targetBox.y - game.box.y) * lerpSpeed;
-    game.box.w += (game.targetBox.w - game.box.w) * lerpSpeed;
-    game.box.h += (game.targetBox.h - game.box.h) * lerpSpeed;
-
-    // Boss Dodge Lerp
-    game.sans.dodgeX += (game.sans.targetDodgeX - game.sans.dodgeX) * Math.min(1, dt * 16);
-
-    // Screen Shake & Flash Decay
-    if (game.screenShake > 0) game.screenShake = Math.max(0, game.screenShake - dt * 32);
-    if (game.flashAlpha > 0) game.flashAlpha = Math.max(0, game.flashAlpha - dt * 3.5);
-
-    // Karmic Retribution (KR) Poison Drain (faster hard-mode drain rate)
-    if (game.kr > 0 && game.hp > 1 && game.state !== 'GAME_OVER') {
-      game.krTickTimer += dt;
-      const drainRate = game.kr > 20 ? 0.18 : 0.32;
-      if (game.krTickTimer >= drainRate) {
-        game.krTickTimer = 0;
-        game.kr--;
-        game.hp = Math.max(1, game.hp - 1);
-      }
-    }
-
-    // Typewriter Effect
-    if (!game.textDone && game.flavorText) {
-      game.textTimer += dt;
-      const charsToShow = Math.floor(game.textTimer * 45);
-      if (charsToShow > game.displayedText.length) {
-        game.displayedText = game.flavorText.slice(0, charsToShow);
-        if (charsToShow % 2 === 0) sfx.narratorVoice();
-      }
-      if (game.displayedText.length >= game.flavorText.length) {
-        game.displayedText = game.flavorText;
-        game.textDone = true;
-      }
-    }
-
-    // Handle Dialogue Progression
-    if (['INTRO_DIALOGUE', 'ENEMY_DIALOGUE', 'MERCY_TRAP', 'VICTORY', 'TETO_VICTORY'].includes(game.state)) {
-      if (justPressed.cancel && !game.textDone) {
-        game.displayedText = game.flavorText;
-        game.textDone = true;
-      } else if (justPressed.confirm) {
-        if (!game.textDone) {
-          game.displayedText = game.flavorText;
-          game.textDone = true;
-        } else if (game.postTextCallback) {
-          const cb = game.postTextCallback;
-          game.postTextCallback = null;
-          cb();
-        } else if (game.state === 'VICTORY' || game.state === 'TETO_VICTORY') {
-          // Wait for the cutscene video to finish playing before redirecting
-          const videoPlaying = activeEndingVideo && !activeEndingVideo.ended && !activeEndingVideo.error && activeEndingVideo.style.display !== 'none';
-          const gracePassed = (performance.now() - endingStartedAt) > 1200;
-          if (!videoPlaying && gracePassed) {
-            redirectBackToWebsite();
-          }
-        }
-      }
-    }
-
-    // Handle Sleep Finale (Player pushes box left AND down onto the FIGHT button)
-    if (game.state === 'SLEEP_END') {
-      const moveSpeed = 160;
-      if (isDown('left')) {
-        game.soul.x -= moveSpeed * dt;
-        if (game.soul.x <= game.box.x + game.soul.radius + 4) {
-          // Push the battle box left toward the FIGHT button!
-          game.targetBox.x = Math.max(82, game.targetBox.x - 145 * dt);
-          game.box.x = game.targetBox.x;
-        }
-      }
-      if (isDown('right')) game.soul.x += moveSpeed * dt;
-      if (isDown('up')) game.soul.y -= moveSpeed * dt;
-      if (isDown('down')) {
-        game.soul.y += moveSpeed * dt;
-        if (game.soul.y >= game.box.y + game.box.h - game.soul.radius - 4) {
-          // Push the battle box down over the FIGHT button!
-          game.targetBox.y = Math.min(355, game.targetBox.y + 145 * dt);
-          game.box.y = game.targetBox.y;
-        }
-      }
-
-      clampSoulToBox();
-
-      // Once box reaches down onto the FIGHT button area, allow pressing Z on FIGHT
-      if (game.box.x <= 155 && game.box.y >= 340 && justPressed.confirm) {
-        executePlayerAttack();
-      }
-    }
-
-    // Handle Player Menu Navigation
-    if (game.state === 'MENU') {
-      updateMenuState(dt);
-    } else if (game.state === 'FIGHT_BAR' && game.fightBar.active) {
-      // Handle Fight Target Bar (only after MENU frame so same Z press doesn't instantly trigger)
-      game.fightBar.pos += game.fightBar.dir * game.fightBar.speed * dt;
-      if (game.fightBar.pos >= 540 || justPressed.confirm) {
-        executePlayerAttack();
-      }
-    }
-
-    // Handle Enemy Attack Wave
-    if (game.state === 'ENEMY_TURN') {
-      const prevT = game.waveTimer;
-      game.waveTimer += dt;
-
-      if (game.waveScript) {
-        game.waveScript(dt, game.waveTimer, prevT);
-      }
-
-      updateSoulPhysics(dt);
-      updateEntities(dt);
-
-      if (game.waveTimer >= game.waveDuration) {
-        finishEnemyTurn();
-      }
-    }
-
-    // Handle Game Over Shards
-    if (game.state === 'GAME_OVER') {
-      for (const s of game.shards) {
-        s.vy += 320 * dt;
-        s.x += s.vx * dt;
-        s.y += s.vy * dt;
-      }
-      if (justPressed.confirm) {
-        resetGame(false);
-      }
-    }
-
-    clearJustPressed();
-  }
-
-  function updateMenuState(dt) {
-    // Phase 2 Menu Bones sliding over buttons
-    for (const mb of game.menuBones) {
-      mb.x += mb.vx * dt;
-      if (mb.x > 670) mb.x = 110;
-    }
-
-    if (!game.subMenu) {
-      if (justPressed.left) {
-        game.menuIdx = (game.menuIdx + 3) % 4;
-        sfx.menuMove();
-      }
-      if (justPressed.right) {
-        game.menuIdx = (game.menuIdx + 1) % 4;
-        sfx.menuMove();
-      }
-
-      // Position soul on active button
-      const btnCenters = [155, 318, 482, 645];
-      game.soul.x = btnCenters[game.menuIdx] - 46;
-      game.soul.y = 472;
-
-      // Check if Phase 2 menu bone touches soul on the button
-      for (const mb of game.menuBones) {
-        if (Math.abs(game.soul.x - (mb.x + mb.w / 2)) < 14 && Math.abs(game.soul.y - (mb.y + mb.h / 2)) < 22) {
-          damagePlayer(1);
-        }
-      }
-
-      if (justPressed.confirm) {
-        sfx.menuSelect();
-        if (game.menuIdx === 0) {
-          // FIGHT
-          game.subMenu = 'FIGHT';
-          game.subIdx = 0;
-        } else if (game.menuIdx === 1) {
-          // ACT
-          game.subMenu = 'ACT';
-          game.subIdx = 0;
-        } else if (game.menuIdx === 2) {
-          // ITEM
-          if (game.items.length > 0) {
-            game.subMenu = 'ITEM';
-            game.subIdx = 0;
-          }
-        } else if (game.menuIdx === 3) {
-          // TETO (One-shots boss & plays special ending!)
-          triggerTetoAttack();
-        }
-      }
+    if (game.hp > 1) {
+      const dmg = Math.min(totalDmg, game.hp - 1);
+      game.hp -= dmg;
+      game.kr = Math.min(game.hp - 1, game.kr + totalKr);
+    } else if (game.kr > 0) {
+      game.kr = Math.max(0, game.kr - phaseMult);
     } else {
-      if (justPressed.cancel) {
-        game.subMenu = null;
-        sfx.menuMove();
-        return;
-      }
-
-      if (game.subMenu === 'FIGHT') {
-        game.soul.x = 152;
-        game.soul.y = 296;
-        if (justPressed.confirm) {
-          sfx.menuSelect();
-          game.subMenu = null;
-          game.state = 'FIGHT_BAR';
-          game.fightBar.active = true;
-          game.fightBar.pos = 0;
-          game.fightBar.hitResult = null;
-        }
-      } else if (game.subMenu === 'ACT') {
-        game.soul.x = 152;
-        game.soul.y = 296;
-        if (justPressed.confirm) {
-          sfx.menuSelect();
-          game.subMenu = null;
-          game.state = 'ENEMY_DIALOGUE';
-          startTypewriter("* ATK 1  DEF 1\n* The easiest enemy.\n* Can only deal 1 damage.", () => {
-            const nextWave = game.phase === 2 ? 10 : (game.turn % 4) + 1;
-            beginEnemyTurn(nextWave);
-          });
-        }
-      } else if (game.subMenu === 'ITEM') {
-        const count = game.items.length;
-        if (justPressed.right && game.subIdx + 1 < count) { game.subIdx++; sfx.menuMove(); }
-        if (justPressed.left && game.subIdx - 1 >= 0) { game.subIdx--; sfx.menuMove(); }
-        if (justPressed.down && game.subIdx + 2 < count) { game.subIdx += 2; sfx.menuMove(); }
-        if (justPressed.up && game.subIdx - 2 >= 0) { game.subIdx -= 2; sfx.menuMove(); }
-
-        const col = game.subIdx % 2;
-        const row = Math.floor(game.subIdx / 2);
-        game.soul.x = 152 + col * 265;
-        game.soul.y = 292 + row * 30;
-
-        if (justPressed.confirm) {
-          consumeSelectedItem();
-        }
-      }
+      game.hp = 0;
+      triggerGameOver();
     }
   }
 
@@ -2091,6 +1871,259 @@
       const nextWave = game.phase === 2 ? 10 : (game.turn % 4) + 1;
       beginEnemyTurn(nextWave);
     });
+  }
+
+  // =========================================================================
+  // 7. MAIN UPDATE LOOP & PHYSICS
+  // =========================================================================
+  function update(dt) {
+    game.time += dt;
+
+    if (game.invulnTimer > 0) game.invulnTimer = Math.max(0, game.invulnTimer - dt);
+    if (game.screenShake > 0) game.screenShake = Math.max(0, game.screenShake - dt * 28);
+    if (game.flashAlpha > 0) game.flashAlpha = Math.max(0, game.flashAlpha - dt * 3.5);
+
+    // Smooth boss dodge animation
+    game.sans.dodgeX += (game.sans.targetDodgeX - game.sans.dodgeX) * Math.min(1, dt * 16);
+
+    // Smooth battle box interpolation (skip during SLEEP_END so player pushes it manually)
+    if (game.state !== 'SLEEP_END') {
+      const lerpSpeed = Math.min(1, dt * 14);
+      game.box.x += (game.targetBox.x - game.box.x) * lerpSpeed;
+      game.box.y += (game.targetBox.y - game.box.y) * lerpSpeed;
+      game.box.w += (game.targetBox.w - game.box.w) * lerpSpeed;
+      game.box.h += (game.targetBox.h - game.box.h) * lerpSpeed;
+    }
+
+    // Karmic Retribution (KR) poison drain over time
+    if (game.kr > 0 && game.state !== 'GAME_OVER' && game.state !== 'VICTORY' && game.state !== 'TETO_VICTORY') {
+      game.krTickTimer += dt;
+      const tickRate = game.kr > 25 ? 0.14 : 0.24;
+      if (game.krTickTimer >= tickRate) {
+        game.krTickTimer = 0;
+        game.kr--;
+        if (game.hp > 1) {
+          game.hp--;
+        }
+      }
+    }
+
+    // Typewriter progression
+    if (!game.textDone && game.flavorText) {
+      game.textTimer += dt;
+      const charInterval = 0.025;
+      while (game.textTimer >= charInterval && game.displayedText.length < game.flavorText.length) {
+        game.textTimer -= charInterval;
+        const nextChar = game.flavorText[game.displayedText.length];
+        game.displayedText += nextChar;
+        if (nextChar !== ' ' && nextChar !== '\n' && game.displayedText.length % 2 === 0) {
+          sfx.narratorVoice();
+        }
+      }
+      if (game.displayedText.length >= game.flavorText.length) {
+        game.textDone = true;
+      }
+    }
+
+    // State-specific logic
+    if (['INTRO_DIALOGUE', 'ENEMY_DIALOGUE', 'MERCY_TRAP', 'VICTORY', 'TETO_VICTORY'].includes(game.state)) {
+      if (justPressed.confirm) {
+        if (!game.textDone) {
+          game.displayedText = game.flavorText;
+          game.textDone = true;
+        } else if (game.postTextCallback) {
+          const cb = game.postTextCallback;
+          game.postTextCallback = null;
+          cb();
+        } else if (game.state === 'VICTORY' || game.state === 'TETO_VICTORY') {
+          const videoPlaying = activeEndingVideo && activeEndingVideo.style.display !== 'none' && !activeEndingVideo.paused && !activeEndingVideo.ended;
+          const gracePassed = (performance.now() - endingStartedAt) > 1500;
+          if (!videoPlaying && gracePassed) {
+            redirectBackToWebsite();
+          }
+        }
+      }
+      clearJustPressed();
+      return;
+    }
+
+    if (game.state === 'SLEEP_END') {
+      updateSoulPhysics(dt);
+
+      // Push left wall to slide the battle box toward FIGHT, and push down wall to drop onto FIGHT
+      const pad = game.soul.radius + 3;
+      if (isDown('left') && game.soul.x <= game.box.x + pad + 2 && game.box.x > 105) {
+        game.box.x -= 130 * dt;
+        game.soul.x = game.box.x + pad;
+      }
+      if (isDown('down') && game.soul.y >= game.box.y + game.box.h - pad - 2 && game.box.y < 360) {
+        game.box.y += 130 * dt;
+        game.soul.y = game.box.y + game.box.h - pad;
+      }
+
+      // Trigger final strike once box reaches the FIGHT button!
+      if (justPressed.confirm && game.box.x <= 155 && game.box.y >= 340) {
+        executePlayerAttack();
+      }
+      clearJustPressed();
+      return;
+    }
+
+    if (game.state === 'MENU') {
+      // Phase 2 menu bone hazards
+      for (const mb of game.menuBones) {
+        mb.x += mb.vx * dt;
+        if (mb.x > 690) mb.x = 110;
+        if (
+          Math.abs(game.soul.x - (mb.x + mb.w / 2)) < mb.w / 2 + 6 &&
+          Math.abs(game.soul.y - (mb.y + mb.h / 2)) < mb.h / 2 + 6
+        ) {
+          damagePlayer(2, 1);
+        }
+      }
+
+      const btnX = [88, 252, 416, 580];
+      if (!game.subMenu) {
+        if (justPressed.left) {
+          game.menuIdx = (game.menuIdx + 3) % 4;
+          sfx.menuMove();
+        }
+        if (justPressed.right) {
+          game.menuIdx = (game.menuIdx + 1) % 4;
+          sfx.menuMove();
+        }
+        game.soul.x = btnX[game.menuIdx] + 22;
+        game.soul.y = 472;
+
+        if (justPressed.confirm) {
+          sfx.menuSelect();
+          if (game.menuIdx === 0) {
+            game.subMenu = 'FIGHT';
+            game.subIdx = 0;
+          } else if (game.menuIdx === 1) {
+            game.subMenu = 'ACT';
+            game.subIdx = 0;
+          } else if (game.menuIdx === 2) {
+            if (game.items.length > 0) {
+              game.subMenu = 'ITEM';
+              game.subIdx = 0;
+            }
+          } else if (game.menuIdx === 3) {
+            triggerTetoAttack();
+          }
+        }
+      } else {
+        // Inside submenu
+        if (justPressed.cancel) {
+          sfx.menuMove();
+          game.subMenu = null;
+          clearJustPressed();
+          return;
+        }
+
+        if (game.subMenu === 'FIGHT') {
+          game.soul.x = game.box.x + 42;
+          game.soul.y = game.box.y + 37;
+          if (justPressed.confirm) {
+            sfx.menuSelect();
+            game.subMenu = null;
+            game.state = 'FIGHT_BAR';
+            game.fightBar.active = true;
+            game.fightBar.pos = 0;
+            game.fightBar.dir = 1;
+            game.fightBar.hitResult = null;
+          }
+        } else if (game.subMenu === 'ACT') {
+          game.soul.x = game.box.x + 42;
+          game.soul.y = game.box.y + 37;
+          if (justPressed.confirm) {
+            sfx.menuSelect();
+            game.subMenu = null;
+            game.state = 'ENEMY_DIALOGUE';
+            startTypewriter(`* ${GAME_CONFIG.bossName.toUpperCase()} 1 ATK 1 DEF\n* The easiest enemy.\n* Can only deal 1 damage.`, () => {
+              const nextWave = game.phase === 2 ? 10 : (game.turn % 4) + 1;
+              beginEnemyTurn(nextWave);
+            });
+          }
+        } else if (game.subMenu === 'ITEM') {
+          if (justPressed.left || justPressed.right) {
+            const next = game.subIdx ^ 1;
+            if (next < game.items.length) {
+              game.subIdx = next;
+              sfx.menuMove();
+            }
+          }
+          if (justPressed.up || justPressed.down) {
+            const next = game.subIdx >= 2 ? game.subIdx - 2 : game.subIdx + 2;
+            if (next < game.items.length) {
+              game.subIdx = next;
+              sfx.menuMove();
+            }
+          }
+          const col = game.subIdx % 2;
+          const row = Math.floor(game.subIdx / 2);
+          game.soul.x = game.box.x + 42 + col * 265;
+          game.soul.y = game.box.y + 33 + row * 30;
+
+          if (justPressed.confirm) {
+            sfx.menuSelect();
+            consumeSelectedItem();
+          }
+        }
+      }
+      clearJustPressed();
+      return;
+    }
+
+    if (game.state === 'FIGHT_BAR') {
+      if (game.fightBar.active) {
+        const maxBar = game.box.w - 40;
+        game.fightBar.pos += game.fightBar.dir * game.fightBar.speed * dt;
+        if (game.fightBar.pos >= maxBar || justPressed.confirm) {
+          executePlayerAttack();
+        }
+      }
+      clearJustPressed();
+      return;
+    }
+
+    if (game.state === 'PLAYER_STRIKE') {
+      if (game.fightBar.timer > 0) {
+        game.fightBar.timer -= dt;
+      }
+      clearJustPressed();
+      return;
+    }
+
+    if (game.state === 'ENEMY_TURN' || game.state === 'MERCY_TRAP') {
+      const prevT = game.waveTimer;
+      game.waveTimer += dt;
+
+      if (game.state === 'ENEMY_TURN' && game.waveScript) {
+        game.waveScript(dt, game.waveTimer, prevT);
+      }
+
+      updateSoulPhysics(dt);
+      updateEntities(dt);
+
+      if (game.state === 'ENEMY_TURN' && game.waveTimer >= game.waveDuration) {
+        finishEnemyTurn();
+      }
+      clearJustPressed();
+      return;
+    }
+
+    if (game.state === 'GAME_OVER') {
+      for (const sh of game.shards) {
+        sh.x += sh.vx * dt;
+        sh.y += sh.vy * dt;
+        sh.vy += 320 * dt;
+      }
+      if (justPressed.confirm) {
+        resetGame(game.phase === 2);
+      }
+      clearJustPressed();
+    }
   }
 
   function updateSoulPhysics(dt) {
