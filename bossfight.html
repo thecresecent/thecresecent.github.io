@@ -152,6 +152,9 @@
 
     <canvas id="gameCanvas" width="800" height="600"></canvas>
 
+    <!-- Custom OST Audio Element (falls back to chiptune synth if empty/missing) -->
+    <audio id="ostAudio" loop preload="auto"></audio>
+
     <!-- Ending Videos (hidden until victory) - large centerpiece box -->
     <video id="victoryVideo" preload="auto" playsinline style="display:none; position:absolute; top:4%; left:50%; transform:translateX(-50%); width:88%; height:64%; object-fit:contain; background:#000; z-index:30; border:4px solid #ffff00; box-shadow:0 0 28px rgba(255,255,0,0.45);"></video>
     <video id="tetoVideo" preload="auto" playsinline style="display:none; position:absolute; top:4%; left:50%; transform:translateX(-50%); width:88%; height:64%; object-fit:contain; background:#000; z-index:30; border:4px solid #ff3366; box-shadow:0 0 28px rgba(255,51,102,0.5);"></video>
@@ -176,11 +179,11 @@
   'use strict';
 
   // =========================================================================
-  // 0. EASY CODE CONFIGURATION (EDIT THEME, PNGs, DIALOGUE, ITEMS & ENDINGS!)
+  // 0. EASY CODE CONFIGURATION (EDIT THEME, PNGs, OST, DIALOGUE, ITEMS & ENDINGS!)
   // =========================================================================
   const GAME_CONFIG = {
     bossName: 'Hashir',
-    playerName: 'Mike OXlong',
+    playerName: 'Mike Oxlong',
     playerTitle: 'LVL 99 MAFIA BOSS',
     returnWebsiteUrl: 'https://thecresecent.github.io',
 
@@ -197,6 +200,11 @@
       krColor: '#ff00ff'
     },
 
+    // --- CUSTOM AUDIO OST (Put your MP3 filename here, e.g. 'ost.mp3') ---
+    audio: {
+      ost: '161. Subzero.mp3'
+    },
+
     // --- CUSTOM IMAGES (Paste PNG filenames or image URLs inside quotes) ---
     images: {
       boss: 'Possessed Red-Eyed Stare.webp',          // Boss sprite
@@ -207,7 +215,7 @@
       gasterBlaster: 'Screenshot 2026-11-28 141309.png', // Gaster Blaster sprite
       victory: 'victory-frame.png',                   // Standard victory ending image
       tetoEnding: 'teto-ending-frame.png',            // Special TETO button ending image
-      gameOver: ''       // Game over image
+      gameOver: ''                                    // Game over image
     },
 
     // --- ENDING CUTSCENE VIDEOS (Exact case-sensitive filenames for GitHub Pages!) ---
@@ -315,7 +323,7 @@
     return img && !img.hasError && img.complete && img.naturalWidth > 0 && img.naturalHeight > 0;
   }
 
-  // Simple video helpers for endings (GitHub Pages & browser autoplay-safe)
+  // Video helpers for endings (GitHub Pages & browser autoplay-safe)
   const victoryVideoEl = document.getElementById('victoryVideo');
   const tetoVideoEl = document.getElementById('tetoVideo');
   if (victoryVideoEl && GAME_CONFIG.videos.victory) victoryVideoEl.src = GAME_CONFIG.videos.victory;
@@ -347,7 +355,6 @@
       const playPromise = vid.play();
       if (playPromise !== undefined) {
         playPromise.catch(() => {
-          // Browser blocked unmuted autoplay: play muted and allow click to unmute
           vid.muted = true;
           vid.play().catch(() => {});
         });
@@ -374,18 +381,15 @@
     }
   }
 
-  // Clicking an ending video unmutes/replays it if browser blocked audio
   [victoryVideoEl, tetoVideoEl].forEach((vid) => {
     if (!vid) return;
     vid.addEventListener('click', () => {
       if (vid.muted && !sfx.muted) vid.muted = false;
       if (vid.paused) vid.play().catch(() => {});
     });
-    // Redirect back to the website automatically when the ending cutscene finishes
     vid.addEventListener('ended', () => {
       redirectBackToWebsite();
     });
-    // If video file fails to load, hide empty black box so fallback ending image shows instead
     vid.addEventListener('error', () => {
       vid.style.display = 'none';
       if (activeEndingVideo === vid) activeEndingVideo = null;
@@ -393,8 +397,20 @@
   });
 
   // =========================================================================
-  // 1. PROCEDURAL WEB AUDIO ENGINE (SFX + MEGALOVANIA CHIPTUNE SYNTH)
+  // 1. PROCEDURAL WEB AUDIO ENGINE (SFX + CUSTOM OST / ORCHESTRAL TRAP THEME)
   // =========================================================================
+  const ostAudioEl = document.getElementById('ostAudio');
+  let customOstFailed = false;
+  if (ostAudioEl && GAME_CONFIG.audio && GAME_CONFIG.audio.ost) {
+    ostAudioEl.src = encodeURI(GAME_CONFIG.audio.ost);
+    ostAudioEl.volume = 0.55;
+    ostAudioEl.addEventListener('error', () => {
+      customOstFailed = true;
+    });
+  } else {
+    customOstFailed = true;
+  }
+
   class SoundEngine {
     constructor() {
       this.ctx = null;
@@ -402,7 +418,7 @@
       this.bgmPlaying = false;
       this.bgmTimer = null;
       this.step = 0;
-      this.tempo = 120; // BPM
+      this.tempo = 136; // High-energy dramatic trap BPM
     }
 
     init() {
@@ -419,6 +435,7 @@
 
     toggleMute() {
       this.muted = !this.muted;
+      if (ostAudioEl) ostAudioEl.muted = this.muted;
       if (this.muted) {
         this.stopBGM();
       }
@@ -447,6 +464,38 @@
         gain.connect(this.ctx.destination);
         osc.start(now);
         osc.stop(now + duration);
+      } catch (e) {}
+    }
+
+    playBrassChord(freqs, duration, volume = 0.045) {
+      if (this.muted) return;
+      try {
+        this.init();
+        if (!this.ctx) return;
+
+        const now = this.ctx.currentTime;
+        const filter = this.ctx.createBiquadFilter();
+        filter.type = 'lowpass';
+        filter.frequency.setValueAtTime(420, now);
+        filter.frequency.exponentialRampToValueAtTime(2800, now + Math.min(0.14, duration * 0.4));
+        filter.frequency.exponentialRampToValueAtTime(950, now + duration);
+
+        const masterGain = this.ctx.createGain();
+        masterGain.gain.setValueAtTime(0.001, now);
+        masterGain.gain.linearRampToValueAtTime(volume, now + 0.04);
+        masterGain.gain.exponentialRampToValueAtTime(0.0001, now + duration);
+
+        filter.connect(masterGain);
+        masterGain.connect(this.ctx.destination);
+
+        freqs.forEach((f) => {
+          const osc = this.ctx.createOscillator();
+          osc.type = 'sawtooth';
+          osc.frequency.setValueAtTime(f, now);
+          osc.connect(filter);
+          osc.start(now);
+          osc.stop(now + duration);
+        });
       } catch (e) {}
     }
 
@@ -534,59 +583,128 @@
       this.playTone(300, 0.3, 'sawtooth', 0.12, 55);
     }
 
-    // Procedural Megalovania Loop (16th-note sequencer)
+    // Looping Custom OST File or Orchestral-Trap Boss Theme
     startBGM() {
       if (this.muted || this.bgmPlaying) return;
+      this.bgmPlaying = true;
+
+      // Play & loop custom OST file if configured in GAME_CONFIG.audio.ost
+      if (ostAudioEl && ostAudioEl.getAttribute('src') && !customOstFailed) {
+        ostAudioEl.muted = this.muted;
+        const p = ostAudioEl.play();
+        if (p !== undefined) {
+          p.catch(() => {
+            // Fallback to built-in synth if file playback is blocked or missing
+            this.startSynthBGM();
+          });
+        }
+        return;
+      }
+
+      this.startSynthBGM();
+    }
+
+    startSynthBGM() {
       this.init();
       if (!this.ctx) return;
-      this.bgmPlaying = true;
       this.step = 0;
 
+      // D Minor / Harmonic Minor Frequencies
       const N = {
-        D3: 146.83, C3: 130.81, B2: 123.47, Bb2: 116.54, A2: 110.00, G2: 98.00, F2: 87.31,
-        D4: 293.66, C4: 261.63, B3: 246.94, Bb3: 233.08, A3: 220.00, Ab3: 207.65,
-        G3: 196.00, F3: 174.61, E3: 164.81, D5: 587.33, A4: 440.00, Ab4: 415.30,
-        G4: 392.00, F4: 349.23, E4: 329.63, C5: 523.25
+        D1: 36.71, Bb1: 58.27, G1: 49.00, A1: 55.00,
+        D2: 73.42, Bb1_hi: 58.27,
+        D3: 146.83, E3: 164.81, F3: 174.61, G3: 196.00, A3: 220.00, Bb3: 233.08, Cs4: 277.18,
+        D4: 293.66, E4: 329.63, F4: 349.23, G4: 392.00, A4: 440.00, Bb4: 466.16, Cs5: 554.37,
+        D5: 587.33, E5: 659.25, F5: 698.46, G5: 783.99, A5: 880.00, Bb5: 932.33, D6: 1174.66
       };
 
-      const leadPattern = [
-        // Bar 1 (D)
-        N.D4, N.D4, N.D5, 0, N.A4, 0, 0, N.Ab4, 0, N.G4, 0, N.F4, 0, N.D4, N.F4, N.G4,
-        // Bar 2 (C)
-        N.C4, N.C4, N.D5, 0, N.A4, 0, 0, N.Ab4, 0, N.G4, 0, N.F4, 0, N.D4, N.F4, N.G4,
-        // Bar 3 (B)
-        N.B3, N.B3, N.D5, 0, N.A4, 0, 0, N.Ab4, 0, N.G4, 0, N.F4, 0, N.D4, N.F4, N.G4,
-        // Bar 4 (Bb)
-        N.Bb3, N.Bb3, N.D5, 0, N.A4, 0, 0, N.Ab4, 0, N.G4, 0, N.F4, 0, N.D4, N.F4, N.G4
+      // 8-Bar Cycle (128 sixteenth-note steps):
+      // Bars 0-3: Orchestral Horn Fanfare + Choir Intro
+      // Bars 4-7: Heavy 808 Bass Drop + Rapid Trap Hi-Hat Rolls + High Arpeggio Lead
+      const brassBars = [
+        [N.D3, N.A3, N.D4, N.F4],       // Dm
+        [N.Bb3, N.F3, N.D4, N.Bb4],     // Bb
+        [N.G3, N.D4, N.G4, N.Bb4],      // Gm
+        [N.A3, N.E4, N.A4, N.Cs5]       // A7 (tension)
       ];
 
-      const bassRoots = [N.D3, N.C3, N.B2, N.Bb2];
+      const arpPattern = [
+        // Bar 1 (Dm soaring arpeggio)
+        N.D5, N.F5, N.A5, N.D6, N.A5, N.F5, N.D5, N.F5, N.A5, N.D6, N.A5, N.F5, N.E5, N.F5, N.G5, N.A5,
+        // Bar 2 (Bb soaring arpeggio)
+        N.Bb5, N.F5, N.D5, N.Bb4, N.D5, N.F5, N.Bb5, N.D6, N.Bb5, N.F5, N.D5, N.F5, N.G5, N.A5, N.Bb5, N.A5,
+        // Bar 3 (Gm soaring arpeggio)
+        N.G5, N.Bb5, N.D6, N.Bb5, N.G5, N.D5, N.G5, N.Bb5, N.D6, N.Bb5, N.G5, N.F5, N.E5, N.F5, N.G5, N.E5,
+        // Bar 4 (A harmonic minor climb)
+        N.A5, N.E5, N.Cs5, N.A4, N.Cs5, N.E5, N.A5, N.Cs5, N.E5, N.G5, N.A5, N.Bb5, N.A5, N.G5, N.F5, N.E5
+      ];
 
+      const bassRoots = [N.D1, N.Bb1, N.G1, N.A1];
       const stepMs = (60 / this.tempo / 4) * 1000;
+
       this.bgmTimer = setInterval(() => {
         if (this.muted || !this.bgmPlaying) return;
-        const idx = this.step % 64;
-        const bar = Math.floor(idx / 16);
-        const beatInBar = idx % 16;
+        const cycleStep = this.step % 128;
+        const bar = Math.floor(cycleStep / 16); // 0..7
+        const localBar = bar % 4;               // 0..3
+        const beatStep = cycleStep % 16;        // 0..15
+        const isDropSection = bar >= 4;
 
-        // Lead synth
-        const note = leadPattern[idx];
-        if (note > 0) {
-          this.playTone(note, 0.11, 'square', 0.038);
+        // 1. Epic Orchestral Brass Stabs (both intro & drop)
+        if (beatStep === 0) {
+          this.playBrassChord(brassBars[localBar], isDropSection ? 0.65 : 0.85, isDropSection ? 0.036 : 0.045);
+        } else if (beatStep === 6 && (localBar === 1 || localBar === 3)) {
+          this.playBrassChord(brassBars[localBar], 0.35, 0.03);
+        } else if (beatStep === 12 && localBar === 3) {
+          // Dramatic riser stab before loop repeat
+          this.playBrassChord([N.A3, N.Cs4, N.E4, N.A4, N.Cs5], 0.42, 0.042);
         }
 
-        // Driving Bass
-        if (beatInBar % 2 === 0) {
-          const root = bassRoots[bar];
-          const bassFreq = (beatInBar === 14) ? root * 1.5 : root;
-          this.playTone(bassFreq, 0.12, 'triangle', 0.06);
+        // 2. Choir / Pad shimmer during intro (Bars 0-3)
+        if (!isDropSection && beatStep % 4 === 0) {
+          const padNote = brassBars[localBar][beatStep / 4];
+          if (padNote) {
+            this.playTone(padNote * 2, 0.36, 'triangle', 0.028);
+          }
         }
 
-        // Chiptune Percussion
-        if (beatInBar % 4 === 0) {
-          this.playTone(95, 0.06, 'sine', 0.08, 35); // Kick
-        } else if (beatInBar % 4 === 2) {
-          this.playNoise(0.05, 0.035, 1600); // Snare/Hat
+        // 3. Heavy 808 Sub-Bass & Trap Percussion (Bars 4-7 Drop + Intro Pulse)
+        if (isDropSection) {
+          const root = bassRoots[localBar];
+          // Punchy 808 Kick + Sub Glide
+          if (beatStep === 0 || beatStep === 6 || beatStep === 10 || (localBar === 3 && beatStep === 14)) {
+            this.playTone(115, 0.09, 'sine', 0.13, 36); // Kick transient
+            this.playTone(root * 2, 0.38, 'sine', 0.14, root); // Deep 808 tail
+          }
+
+          // Crisp Trap Clap / Snare on beats 2 & 4 (steps 4 and 12)
+          if (beatStep === 4 || beatStep === 12) {
+            this.playNoise(0.11, 0.085, 1900);
+            this.playTone(210, 0.06, 'triangle', 0.06, 95);
+          }
+
+          // Rapid 16th & 32nd Trap Hi-Hat Rolls
+          if (beatStep % 2 === 0 || beatStep === 7 || beatStep === 11 || beatStep === 14 || beatStep === 15) {
+            this.playNoise(0.028, 0.032, 6800);
+            if (beatStep >= 13) {
+              // Fast triplet/32nd hat roll before next bar
+              this.playNoise(0.022, 0.028, 7600);
+            }
+          }
+
+          // High-speed Lead Synth Arpeggio
+          const leadIdx = ((bar - 4) * 16 + beatStep) % 64;
+          const leadFreq = arpPattern[leadIdx];
+          if (leadFreq) {
+            this.playTone(leadFreq, 0.11, 'square', 0.032);
+            this.playTone(leadFreq * 0.5, 0.11, 'sawtooth', 0.022);
+          }
+        } else {
+          // Intro dramatic timpani / sub hits on bar downbeats
+          if (beatStep === 0 || (localBar === 3 && (beatStep === 8 || beatStep === 12))) {
+            this.playTone(95, 0.25, 'sine', 0.11, 34);
+            this.playNoise(0.12, 0.04, 500);
+          }
         }
 
         this.step++;
@@ -595,6 +713,9 @@
 
     stopBGM() {
       this.bgmPlaying = false;
+      if (ostAudioEl && !ostAudioEl.paused) {
+        ostAudioEl.pause();
+      }
       if (this.bgmTimer) {
         clearInterval(this.bgmTimer);
         this.bgmTimer = null;
@@ -3076,6 +3197,7 @@
     const cx = (clientX - rect.left) * scaleX;
     const cy = (clientY - rect.top) * scaleY;
 
+    // Allow clicking directly on FIGHT, ACT, ITEM, TETO options during MENU
     if (game.state === 'MENU' && cy >= 450 && cy <= 494) {
       const btnX = [88, 252, 416, 580];
       for (let i = 0; i < 4; i++) {
@@ -3089,6 +3211,7 @@
       }
     }
 
+    // Allow clicking directly on ITEM options or PAGE toggle in the ITEM submenu
     if (game.state === 'MENU' && game.subMenu === 'ITEM') {
       if (game.items.length > 6) {
         const pageBoxX = game.box.x + game.box.w - 175;
