@@ -52,21 +52,106 @@
       right: 12px;
       display: flex;
       gap: 8px;
-      z-index: 20;
+      z-index: 40;
     }
     .ctrl-btn {
       background: #000;
-      color: #aaa;
-      border: 2px solid #555;
+      color: #ddd;
+      border: 2px solid #777;
       font-family: 'Press Start 2P', monospace;
-      font-size: 9px;
-      padding: 6px 8px;
+      font-size: 10px;
+      padding: 7px 10px;
       cursor: pointer;
       transition: all 0.15s;
     }
-    .ctrl-btn:hover {
+    .ctrl-btn:hover, .ctrl-btn.active {
       color: #ffff00;
       border-color: #ffff00;
+    }
+    .modal-panel {
+      display: none;
+      position: absolute;
+      top: 48px;
+      right: 12px;
+      width: min(440px, 92vw);
+      max-height: 82vh;
+      overflow-y: auto;
+      background: #000000;
+      border: 4px solid #ffffff;
+      box-shadow: 0 0 24px rgba(0, 0, 0, 0.9);
+      padding: 16px;
+      z-index: 45;
+      color: #ffffff;
+      font-size: 9px;
+      line-height: 1.7;
+    }
+    .modal-panel.open {
+      display: block;
+    }
+    .modal-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      border-bottom: 2px solid #444;
+      padding-bottom: 10px;
+      margin-bottom: 12px;
+      color: #ffff00;
+      font-size: 11px;
+    }
+    .modal-close {
+      background: #000;
+      color: #ff4444;
+      border: 2px solid #ff4444;
+      font-family: 'Press Start 2P', monospace;
+      font-size: 9px;
+      padding: 4px 7px;
+      cursor: pointer;
+    }
+    .modal-close:hover {
+      background: #ff4444;
+      color: #000;
+    }
+    .settings-row {
+      margin-bottom: 14px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+    .settings-slider {
+      width: 100%;
+      accent-color: #ffff00;
+      cursor: pointer;
+    }
+    .settings-action-btn {
+      width: 100%;
+      background: #000;
+      color: #ffffff;
+      border: 2px solid #ff8c00;
+      font-family: 'Press Start 2P', monospace;
+      font-size: 10px;
+      padding: 10px;
+      cursor: pointer;
+      text-align: center;
+      transition: all 0.15s;
+    }
+    .settings-action-btn:hover {
+      border-color: #ffff00;
+      color: #ffff00;
+    }
+    .help-section {
+      margin-bottom: 12px;
+      padding-bottom: 10px;
+      border-bottom: 1px dashed #333;
+    }
+    .help-section:last-child {
+      border-bottom: none;
+      margin-bottom: 0;
+      padding-bottom: 0;
+    }
+    .help-title {
+      color: #ffff00;
+      margin-bottom: 6px;
+      font-size: 10px;
     }
     /* Mobile Touch Controls */
     #touch-controls {
@@ -145,9 +230,56 @@
 <body>
   <div id="game-wrapper">
     <div id="top-controls">
-      <button class="ctrl-btn" id="btn-mute">MUTE: OFF</button>
-      <button class="ctrl-btn" id="btn-phase2">SKIP TO PHASE 2</button>
-      <button class="ctrl-btn" id="btn-reset">RESET</button>
+      <button class="ctrl-btn" id="btn-settings" title="Settings">⚙ SETTINGS</button>
+      <button class="ctrl-btn" id="btn-help" title="How to Play">?</button>
+    </div>
+
+    <!-- Settings Dropdown Modal -->
+    <div id="settings-panel" class="modal-panel">
+      <div class="modal-header">
+        <span>* SETTINGS</span>
+        <button class="modal-close" id="close-settings">X</button>
+      </div>
+      <div class="settings-row">
+        <label for="sfx-slider" style="display:flex; justify-content:space-between;">
+          <span>SFX &amp; OST VOLUME</span>
+          <span id="sfx-vol-label" style="color:#ffff00;">100%</span>
+        </label>
+        <input type="range" id="sfx-slider" class="settings-slider" min="0" max="100" value="100" />
+      </div>
+      <div class="settings-row">
+        <button class="settings-action-btn" id="btn-phase2">SKIP TO PHASE 2</button>
+      </div>
+      <div class="settings-row" style="margin-bottom:0;">
+        <button class="settings-action-btn" id="btn-reset" style="border-color:#ff4444; color:#ff8888;">RESET FIGHT</button>
+      </div>
+    </div>
+
+    <!-- How to Play (?) Modal -->
+    <div id="help-panel" class="modal-panel">
+      <div class="modal-header">
+        <span>* MECHANICS &amp; CONTROLS</span>
+        <button class="modal-close" id="close-help">X</button>
+      </div>
+      <div class="help-section">
+        <div class="help-title" style="color:#ff3333;">[ CONTROLS - HOLD TO MOVE ]</div>
+        <div>• <span style="color:#ffff00;">HOLD W A S D / ARROWS:</span> Move your Soul continuously. Tapping only nudges slightly—hold keys to dodge!</div>
+        <div>• <span style="color:#ffff00;">HOLD SHIFT / X:</span> Focus mode (slows Soul for tight precision).</div>
+        <div>• <span style="color:#ffff00;">Z / ENTER / CLICK:</span> Confirm menu, advance dialogue, or stop attack bar.</div>
+      </div>
+      <div class="help-section">
+        <div class="help-title" style="color:#00f6ff;">[ SOUL MODES ]</div>
+        <div>• <span style="color:#ff3333;">RED SOUL:</span> Free 8-directional flight inside the box.</div>
+        <div>• <span style="color:#3388ff;">BLUE SOUL:</span> Gravity pulls you to a wall. <span style="color:#ffff00;">HOLD</span> the opposite direction key (e.g. hold <span style="color:#ffff00;">W / UP</span> when gravity is down) for a higher jump!</div>
+      </div>
+      <div class="help-section">
+        <div class="help-title" style="color:#ff8c00;">[ ALL ATTACK TYPES ]</div>
+        <div>• <span style="color:#ffffff;">WHITE BONES:</span> Standard hazards—touching them deals damage + KR poison.</div>
+        <div>• <span style="color:#00f6ff;">BLUE (CYAN) BONES:</span> <span style="color:#ffff00;">Release all movement keys</span> and stand completely still to pass through unharmed!</div>
+        <div>• <span style="color:#00dd33;">GREEN / ORANGE PLATFORMS:</span> Jump onto them in Blue mode. Orange platforms shake and break shortly after landing.</div>
+        <div>• <span style="color:#ff4444;">RED WARNING ZONES &amp; SLAMS:</span> Boss flings your Soul into a wall; jump away immediately before spikes erupt.</div>
+        <div>• <span style="color:#ffffff;">GASTER BLASTERS:</span> Skulls lock on, charge up, and fire wide laser beams—move out of their line of fire!</div>
+      </div>
     </div>
 
     <canvas id="gameCanvas" width="800" height="600"></canvas>
@@ -183,7 +315,7 @@
   // =========================================================================
   const GAME_CONFIG = {
     bossName: 'Hashir',
-    playerName: 'Mike Oxlong',
+    playerName: 'Mike OXlong',
     playerTitle: 'LVL 99 MAFIA BOSS',
     returnWebsiteUrl: 'https://thecresecent.github.io',
 
@@ -202,7 +334,7 @@
 
     // --- CUSTOM AUDIO OST (Put your MP3 filename here, e.g. 'ost.mp3') ---
     audio: {
-      ost: '161. Subzero.mp3'
+      ost: 'ost.mp3'
     },
 
     // --- CUSTOM IMAGES (Paste PNG filenames or image URLs inside quotes) ---
@@ -415,6 +547,7 @@
     constructor() {
       this.ctx = null;
       this.muted = false;
+      this.volume = 1.0;
       this.bgmPlaying = false;
       this.bgmTimer = null;
       this.step = 0;
@@ -433,17 +566,29 @@
       }
     }
 
-    toggleMute() {
-      this.muted = !this.muted;
-      if (ostAudioEl) ostAudioEl.muted = this.muted;
+    setVolume(val) {
+      this.volume = Math.max(0, Math.min(1, val));
+      this.muted = this.volume <= 0;
+      if (ostAudioEl) {
+        ostAudioEl.volume = 0.55 * this.volume;
+        ostAudioEl.muted = this.muted;
+      }
+      if (activeEndingVideo) {
+        activeEndingVideo.volume = this.volume;
+        activeEndingVideo.muted = this.muted;
+      }
       if (this.muted) {
         this.stopBGM();
       }
-      return this.muted;
+      return this.volume;
+    }
+
+    toggleMute() {
+      return this.setVolume(this.muted ? 1.0 : 0.0);
     }
 
     playTone(freq, duration, type = 'square', volume = 0.08, slideTo = null, delay = 0) {
-      if (this.muted) return;
+      if (this.muted || this.volume <= 0) return;
       try {
         this.init();
         if (!this.ctx) return;
@@ -457,7 +602,8 @@
           osc.frequency.exponentialRampToValueAtTime(Math.max(20, slideTo), now + duration);
         }
 
-        gain.gain.setValueAtTime(volume, now);
+        const scaledVol = Math.max(0.0001, volume * this.volume);
+        gain.gain.setValueAtTime(scaledVol, now);
         gain.gain.exponentialRampToValueAtTime(0.0001, now + duration);
 
         osc.connect(gain);
@@ -468,7 +614,7 @@
     }
 
     playBrassChord(freqs, duration, volume = 0.045) {
-      if (this.muted) return;
+      if (this.muted || this.volume <= 0) return;
       try {
         this.init();
         if (!this.ctx) return;
@@ -480,9 +626,10 @@
         filter.frequency.exponentialRampToValueAtTime(2800, now + Math.min(0.14, duration * 0.4));
         filter.frequency.exponentialRampToValueAtTime(950, now + duration);
 
+        const scaledVol = Math.max(0.0001, volume * this.volume);
         const masterGain = this.ctx.createGain();
         masterGain.gain.setValueAtTime(0.001, now);
-        masterGain.gain.linearRampToValueAtTime(volume, now + 0.04);
+        masterGain.gain.linearRampToValueAtTime(scaledVol, now + 0.04);
         masterGain.gain.exponentialRampToValueAtTime(0.0001, now + duration);
 
         filter.connect(masterGain);
@@ -500,7 +647,7 @@
     }
 
     playNoise(duration, volume = 0.12, filterFreq = 900) {
-      if (this.muted) return;
+      if (this.muted || this.volume <= 0) return;
       try {
         this.init();
         if (!this.ctx) return;
@@ -519,9 +666,10 @@
         filter.type = 'bandpass';
         filter.frequency.value = filterFreq;
 
+        const scaledVol = Math.max(0.0001, volume * this.volume);
         const gain = this.ctx.createGain();
         const now = this.ctx.currentTime;
-        gain.gain.setValueAtTime(volume, now);
+        gain.gain.setValueAtTime(scaledVol, now);
         gain.gain.exponentialRampToValueAtTime(0.001, now + duration);
 
         noise.connect(filter);
@@ -1935,43 +2083,50 @@
         }
       };
     } else if (waveId === 99) {
-      // FINAL SPECIAL ATTACK: Slam + Blaster Gauntlet -> Extended Reversing Spiral -> Closing Pinch
+      // FINAL SPECIAL ATTACK: Brutal Wall Slam Gauntlet -> High-Speed Reversing Spiral -> Closing Pinch
       setBox(270, 220, 260, 195);
       game.soul.x = 400;
       game.soul.y = 318;
-      game.waveDuration = 22.0;
-      const slamSeq = ['DOWN', 'LEFT', 'UP', 'RIGHT', 'DOWN', 'UP', 'LEFT', 'RIGHT'];
+      game.waveDuration = 26.2;
+      const slamSeq = [
+        'DOWN', 'LEFT', 'UP', 'RIGHT',
+        'DOWN', 'UP', 'LEFT', 'RIGHT',
+        'UP', 'DOWN', 'RIGHT', 'LEFT',
+        'DOWN', 'RIGHT'
+      ];
       let sIdx = 0;
 
       game.waveScript = (dt, t, prevT) => {
-        // Phase A (0 - 7.2s): Directional slams with fair jump timing + targeted Gaster Blasters
-        if (t < 7.2) {
-          const idx = Math.floor(t / 0.88);
+        // Phase A (0 - 10.5s): 0.75s directional slams + 0.5s wall bone spike warnings + targeted Gaster Blasters
+        if (t < 10.5) {
+          const idx = Math.floor(t / 0.75);
           if (idx >= sIdx && sIdx < slamSeq.length) {
             const dir = slamSeq[sIdx];
             sIdx++;
-            slamSoul(dir, 640);
+            slamSoul(dir, 820);
+            const warnTime = 0.50;
+            const spikeLife = 0.28;
             if (dir === 'DOWN') {
-              spawnWarning(270, 391, 260, 24, 0.62);
-              setTimeout(() => { if (game.state === 'ENEMY_TURN') spawnBone(270, 391, 260, 24, 0, 0, 'white', 0.32, 2); }, 620);
+              spawnWarning(270, 385, 260, 30, warnTime);
+              setTimeout(() => { if (game.state === 'ENEMY_TURN') spawnBone(270, 385, 260, 30, 0, 0, 'white', spikeLife, 2.5); }, warnTime * 1000);
             } else if (dir === 'UP') {
-              spawnWarning(270, 220, 260, 24, 0.62);
-              setTimeout(() => { if (game.state === 'ENEMY_TURN') spawnBone(270, 220, 260, 24, 0, 0, 'white', 0.32, 2); }, 620);
+              spawnWarning(270, 220, 260, 30, warnTime);
+              setTimeout(() => { if (game.state === 'ENEMY_TURN') spawnBone(270, 220, 260, 30, 0, 0, 'white', spikeLife, 2.5); }, warnTime * 1000);
             } else if (dir === 'LEFT') {
-              spawnWarning(270, 220, 24, 195, 0.62);
-              setTimeout(() => { if (game.state === 'ENEMY_TURN') spawnBone(270, 220, 24, 195, 0, 0, 'white', 0.32, 2); }, 620);
+              spawnWarning(270, 220, 30, 195, warnTime);
+              setTimeout(() => { if (game.state === 'ENEMY_TURN') spawnBone(270, 220, 30, 195, 0, 0, 'white', spikeLife, 2.5); }, warnTime * 1000);
             } else if (dir === 'RIGHT') {
-              spawnWarning(506, 220, 24, 195, 0.62);
-              setTimeout(() => { if (game.state === 'ENEMY_TURN') spawnBone(506, 220, 24, 195, 0, 0, 'white', 0.32, 2); }, 620);
+              spawnWarning(500, 220, 30, 195, warnTime);
+              setTimeout(() => { if (game.state === 'ENEMY_TURN') spawnBone(500, 220, 30, 195, 0, 0, 'white', spikeLife, 2.5); }, warnTime * 1000);
             }
 
-            if (sIdx % 3 === 0) {
-              spawnTargetedBlaster(0.95, 0.50, 0.25, 26, 2.2);
+            if (sIdx % 2 === 0) {
+              spawnTargetedBlaster(1.0, 0.46, 0.24, 28, 2.5);
             }
           }
         }
-        // Phase B (7.4s - 19.3s): Extended High-Speed Gaster Blaster Spiral + occasional random soul-snipes!
-        if (prevT < 7.4 && t >= 7.4) {
+        // Phase B (10.6s - 22.8s): Intense High-Speed Gaster Blaster Spiral + frequent targeted soul-snipes!
+        if (prevT < 10.6 && t >= 10.6) {
           game.bones = [];
           game.warnings = [];
           game.soul.mode = 'RED';
@@ -1979,59 +2134,65 @@
           game.soul.x = 400;
           game.soul.y = 318;
         }
-        if (t >= 7.5 && t < 19.3) {
-          const midpointT = 13.4;
-          const angularStep = 0.36;
-          const firstHalfInterval = 0.115;
-          const switchStep = Math.floor((midpointT - 7.5) / firstHalfInterval);
+        if (t >= 10.7 && t < 22.8) {
+          const midpointT = 16.7;
+          const angularStep = 0.34;
+          const firstHalfInterval = 0.092;
+          const switchStep = Math.floor((midpointT - 10.7) / firstHalfInterval);
           const peakAngle = switchStep * angularStep;
 
           if (t <= midpointT) {
-            const step = Math.floor((t - 7.5) / firstHalfInterval);
-            const prevStep = Math.floor((prevT - 7.5) / firstHalfInterval);
+            const step = Math.floor((t - 10.7) / firstHalfInterval);
+            const prevStep = Math.floor((prevT - 10.7) / firstHalfInterval);
             if (step > prevStep) {
               const angle = step * angularStep;
-              const dist = 205;
+              const dist = 198;
               const tx = 400 + Math.cos(angle) * dist;
               const ty = 318 + Math.sin(angle) * dist;
               const sx = 400 + Math.cos(angle) * 430;
               const sy = 318 + Math.sin(angle) * 430;
-              spawnBlaster(sx, sy, tx, ty, angle + Math.PI, 1.0, 0.32, 0.2, 28, 2.4);
+              spawnBlaster(sx, sy, tx, ty, angle + Math.PI, 1.05, 0.27, 0.19, 30, 2.6);
 
-              if (step % 10 === 5 && Math.random() < 0.5) {
-                spawnTargetedBlaster(0.95, 0.44, 0.24, 24, 2.4);
+              if (step % 7 === 3) {
+                spawnTargetedBlaster(1.0, 0.38, 0.22, 26, 2.6);
               }
             }
           } else {
-            const reverseInterval = 0.165;
-            const reverseAngularStep = 0.28;
+            const reverseInterval = 0.125;
+            const reverseAngularStep = 0.30;
             const revStep = Math.floor((t - midpointT) / reverseInterval);
             const prevRevStep = Math.floor((prevT - midpointT) / reverseInterval);
             if (revStep > prevRevStep) {
               const angle = peakAngle - (revStep + 1) * reverseAngularStep;
-              const dist = 205;
+              const dist = 198;
               const tx = 400 + Math.cos(angle) * dist;
               const ty = 318 + Math.sin(angle) * dist;
               const sx = 400 + Math.cos(angle) * 430;
               const sy = 318 + Math.sin(angle) * 430;
-              spawnBlaster(sx, sy, tx, ty, angle + Math.PI, 1.0, 0.38, 0.22, 28, 2.4);
+              spawnBlaster(sx, sy, tx, ty, angle + Math.PI, 1.05, 0.31, 0.20, 30, 2.6);
 
-              if (revStep % 8 === 4 && Math.random() < 0.45) {
-                spawnTargetedBlaster(0.95, 0.48, 0.24, 24, 2.4);
+              if (revStep % 6 === 3) {
+                spawnTargetedBlaster(1.0, 0.40, 0.22, 26, 2.6);
               }
             }
           }
         }
-        // Phase C (19.5s): Closing 4-Blaster X-Pinch + Final Exhausting Slam
-        if (prevT < 19.5 && t >= 19.5) {
+        // Phase C (23.0s): Double Closing 8-Blaster X & + Pinch + Final Exhausting Slam
+        if (prevT < 23.0 && t >= 23.0) {
           game.blasters = [];
-          spawnBlaster(150, 130, 225, 195, Math.PI / 4, 1.15, 0.4, 0.32, 34, 2.5);
-          spawnBlaster(650, 130, 575, 195, (3 * Math.PI) / 4, 1.15, 0.4, 0.32, 34, 2.5);
-          spawnBlaster(150, 505, 225, 440, -Math.PI / 4, 1.15, 0.4, 0.32, 34, 2.5);
-          spawnBlaster(650, 505, 575, 440, -(3 * Math.PI) / 4, 1.15, 0.4, 0.32, 34, 2.5);
+          spawnBlaster(150, 130, 225, 195, Math.PI / 4, 1.15, 0.36, 0.28, 34, 2.8);
+          spawnBlaster(650, 130, 575, 195, (3 * Math.PI) / 4, 1.15, 0.36, 0.28, 34, 2.8);
+          spawnBlaster(150, 505, 225, 440, -Math.PI / 4, 1.15, 0.36, 0.28, 34, 2.8);
+          spawnBlaster(650, 505, 575, 440, -(3 * Math.PI) / 4, 1.15, 0.36, 0.28, 34, 2.8);
         }
-        if (prevT < 20.3 && t >= 20.3) {
-          slamSoul('DOWN', 460);
+        if (prevT < 23.65 && t >= 23.65) {
+          spawnBlaster(400, 95, 400, 165, Math.PI / 2, 1.1, 0.36, 0.28, 32, 2.8);
+          spawnBlaster(400, 520, 400, 465, -Math.PI / 2, 1.1, 0.36, 0.28, 32, 2.8);
+          spawnBlaster(125, 318, 195, 318, 0, 1.1, 0.36, 0.28, 32, 2.8);
+          spawnBlaster(675, 318, 605, 318, Math.PI, 1.1, 0.36, 0.28, 32, 2.8);
+        }
+        if (prevT < 24.4 && t >= 24.4) {
+          slamSoul('DOWN', 520);
           game.sans.sweat = true;
         }
       };
@@ -2292,7 +2453,7 @@
     const totalDmg = amount * phaseMult;
     const totalKr = GAME_CONFIG.krPoisonPerHit * krMult * phaseMult;
 
-    const isFinalSpiralSurvive = game.state === 'ENEMY_TURN' && game.turn === 99 && game.waveTimer >= 12.8;
+    const isFinalSpiralSurvive = game.state === 'ENEMY_TURN' && game.turn === 99 && game.waveTimer >= 16.0;
 
     if (game.hp > 1) {
       const dmg = Math.min(totalDmg, game.hp - 1);
@@ -2697,8 +2858,8 @@
       if (s.mode === 'BLUE' && s.gravityDir === 'DOWN') { s.vy = 0; s.grounded = true; }
     }
 
-    if (touchedWall && game.state === 'ENEMY_TURN' && game.turn === 99 && game.waveTimer >= 6.8 && game.invulnTimer <= 0) {
-      if (game.waveTimer >= 12.8 && game.hp <= 1) {
+    if (touchedWall && game.state === 'ENEMY_TURN' && game.turn === 99 && game.waveTimer >= 10.0 && game.invulnTimer <= 0) {
+      if (game.waveTimer >= 16.0 && game.hp <= 1) {
         damagePlayer(1, 1);
       } else {
         const fiftyPercentHp = Math.max(1, Math.ceil(game.hp * 0.5));
@@ -2920,8 +3081,11 @@
     ctx.fillStyle = GAME_CONFIG.theme.boxBgColor;
     ctx.fillRect(game.box.x, game.box.y, game.box.w, game.box.h);
 
-    const isWallHazardActive = game.state === 'ENEMY_TURN' && game.turn === 99 && game.waveTimer >= 6.8;
-    ctx.strokeStyle = isWallHazardActive ? '#ff2222' : GAME_CONFIG.theme.boxBorderColor;
+    const isWallHazardActive = game.state === 'ENEMY_TURN' && game.turn === 99 && game.waveTimer >= 10.0;
+    const isSleepYellow = game.state === 'SLEEP_END' || game.sansSleeping;
+    ctx.strokeStyle = isWallHazardActive
+      ? '#ff2222'
+      : (isSleepYellow ? '#ffff00' : GAME_CONFIG.theme.boxBorderColor);
     ctx.lineWidth = 5;
     ctx.strokeRect(game.box.x, game.box.y, game.box.w, game.box.h);
   }
@@ -2992,24 +3156,84 @@
   function renderFightBar() {
     const cx = game.box.x + game.box.w / 2;
     const cy = game.box.y + game.box.h / 2;
+    const rx = (game.box.w - 36) / 2;
+    const ry = (game.box.h - 24) / 2;
 
-    ctx.strokeStyle = '#3366ff';
+    ctx.save();
+
+    // Helper to draw Undertale's pointed eye-shaped target reticle
+    function traceEyeShape(radiusX, radiusY) {
+      ctx.beginPath();
+      ctx.moveTo(cx - radiusX, cy);
+      ctx.quadraticCurveTo(cx, cy - radiusY * 1.45, cx + radiusX, cy);
+      ctx.quadraticCurveTo(cx, cy + radiusY * 1.45, cx - radiusX, cy);
+      ctx.closePath();
+    }
+
+    // Outer white pointed eye frame
+    traceEyeShape(rx, ry);
+    ctx.fillStyle = '#060a14';
+    ctx.fill();
+    ctx.strokeStyle = '#ffffff';
+    ctx.lineWidth = 3;
+    ctx.stroke();
+
+    // Clip interior for authentic Undertale gradient bands & grid lines
+    ctx.save();
+    traceEyeShape(rx - 2, ry - 2);
+    ctx.clip();
+
+    // Classic Undertale rainbow/accuracy zone gradient (Red -> Yellow -> Green -> Yellow -> Red)
+    const grad = ctx.createLinearGradient(cx - rx, cy, cx + rx, cy);
+    grad.addColorStop(0.0, 'rgba(220, 35, 35, 0.35)');
+    grad.addColorStop(0.24, 'rgba(240, 210, 30, 0.42)');
+    grad.addColorStop(0.45, 'rgba(40, 235, 90, 0.55)');
+    grad.addColorStop(0.50, 'rgba(130, 255, 160, 0.75)');
+    grad.addColorStop(0.55, 'rgba(40, 235, 90, 0.55)');
+    grad.addColorStop(0.76, 'rgba(240, 210, 30, 0.42)');
+    grad.addColorStop(1.0, 'rgba(220, 35, 35, 0.35)');
+    ctx.fillStyle = grad;
+    ctx.fillRect(cx - rx, cy - ry, rx * 2, ry * 2);
+
+    // Subtle vertical tactical tick lines across the reticle
+    ctx.strokeStyle = 'rgba(255, 255, 255, 0.22)';
+    ctx.lineWidth = 2;
+    for (let offset = -rx + 36; offset < rx; offset += 36) {
+      ctx.beginPath();
+      ctx.moveTo(cx + offset, cy - ry);
+      ctx.lineTo(cx + offset, cy + ry);
+      ctx.stroke();
+    }
+
+    // Center bullseye target line & inner diamond/oval
+    ctx.strokeStyle = '#ffffff';
     ctx.lineWidth = 3;
     ctx.beginPath();
-    ctx.ellipse(cx, cy, 245, 58, 0, 0, Math.PI * 2);
+    ctx.moveTo(cx, cy - ry);
+    ctx.lineTo(cx, cy + ry);
     ctx.stroke();
 
-    ctx.strokeStyle = '#00ff66';
-    ctx.beginPath();
-    ctx.ellipse(cx, cy, 95, 58, 0, 0, Math.PI * 2);
+    ctx.restore();
+
+    // Inner white pointed eye outline
+    traceEyeShape(rx * 0.48, ry * 0.72);
+    ctx.strokeStyle = 'rgba(255, 255, 255, 0.85)';
+    ctx.lineWidth = 2.5;
     ctx.stroke();
 
+    // Sliding black-and-white vertical cursor bar
     const barX = game.box.x + 20 + game.fightBar.pos;
-    ctx.fillStyle = Math.floor(game.time * 20) % 2 === 0 ? '#ffffff' : '#000000';
-    ctx.fillRect(barX - 5, game.box.y + 10, 10, game.box.h - 20);
-    ctx.strokeStyle = '#ffffff';
-    ctx.lineWidth = 2;
-    ctx.strokeRect(barX - 5, game.box.y + 10, 10, game.box.h - 20);
+    const barTop = game.box.y + 8;
+    const barH = game.box.h - 16;
+    const isFlash = Math.floor(game.time * 24) % 2 === 0;
+
+    ctx.fillStyle = isFlash ? '#ffffff' : '#000000';
+    ctx.fillRect(barX - 6, barTop, 12, barH);
+    ctx.strokeStyle = isFlash ? '#000000' : '#ffffff';
+    ctx.lineWidth = 3;
+    ctx.strokeRect(barX - 6, barTop, 12, barH);
+
+    ctx.restore();
 
     if (game.fightBar.hitResult === 'MISS') {
       ctx.fillStyle = '#bbbbbb';
@@ -3171,25 +3395,71 @@
   // =========================================================================
   // 9. TOP CONTROLS & MAIN LOOP INITIALIZATION
   // =========================================================================
-  document.getElementById('btn-mute').addEventListener('click', (e) => {
-    const muted = sfx.toggleMute();
-    e.target.textContent = `MUTE: ${muted ? 'ON' : 'OFF'}`;
-    if (!muted && ['ENEMY_TURN', 'MENU', 'FIGHT_BAR', 'ENEMY_DIALOGUE'].includes(game.state)) {
+  const settingsBtn = document.getElementById('btn-settings');
+  const helpBtn = document.getElementById('btn-help');
+  const settingsPanel = document.getElementById('settings-panel');
+  const helpPanel = document.getElementById('help-panel');
+  const sfxSlider = document.getElementById('sfx-slider');
+  const sfxVolLabel = document.getElementById('sfx-vol-label');
+
+  function closeAllModals() {
+    settingsPanel.classList.remove('open');
+    helpPanel.classList.remove('open');
+    settingsBtn.classList.remove('active');
+    helpBtn.classList.remove('active');
+  }
+
+  settingsBtn.addEventListener('click', (e) => {
+    e.stopPropagation();
+    sfx.init();
+    const isOpen = settingsPanel.classList.contains('open');
+    closeAllModals();
+    if (!isOpen) {
+      settingsPanel.classList.add('open');
+      settingsBtn.classList.add('active');
+    }
+  });
+
+  helpBtn.addEventListener('click', (e) => {
+    e.stopPropagation();
+    sfx.init();
+    const isOpen = helpPanel.classList.contains('open');
+    closeAllModals();
+    if (!isOpen) {
+      helpPanel.classList.add('open');
+      helpBtn.classList.add('active');
+    }
+  });
+
+  document.getElementById('close-settings').addEventListener('click', closeAllModals);
+  document.getElementById('close-help').addEventListener('click', closeAllModals);
+
+  sfxSlider.addEventListener('input', (e) => {
+    const pct = Number(e.target.value);
+    sfxVolLabel.textContent = `${pct}%`;
+    const vol = sfx.setVolume(pct / 100);
+    if (vol > 0 && !sfx.bgmPlaying && ['ENEMY_TURN', 'MENU', 'FIGHT_BAR', 'ENEMY_DIALOGUE'].includes(game.state)) {
       sfx.startBGM();
     }
   });
 
   document.getElementById('btn-phase2').addEventListener('click', () => {
     sfx.init();
+    closeAllModals();
     resetGame(true);
   });
 
   document.getElementById('btn-reset').addEventListener('click', () => {
     sfx.init();
+    closeAllModals();
     resetGame(false);
   });
 
   function handleCanvasPointer(clientX, clientY) {
+    if (settingsPanel.classList.contains('open') || helpPanel.classList.contains('open')) {
+      closeAllModals();
+      return;
+    }
     sfx.init();
     const rect = canvas.getBoundingClientRect();
     const scaleX = W / rect.width;
