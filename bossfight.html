@@ -1125,6 +1125,12 @@
 
   // Phase 2 Wave Rotation: 6 distinct brutal patterns!
   const PHASE2_WAVES = [10, 11, 12, 13, 14, 15];
+  const PHASE1_WAVES = [1, 2, 3, 4, 5, 6];
+
+  function getNextPhase1Wave() {
+    const idx = Math.max(0, game.attacksDealt - 1);
+    return PHASE1_WAVES[idx % PHASE1_WAVES.length];
+  }
 
   function getNextPhase2Wave() {
     const wave = PHASE2_WAVES[game.phase2WaveIdx % PHASE2_WAVES.length];
@@ -1544,6 +1550,66 @@
           // Sweeping horizontal cyan bone every 3rd beat
           if (beat % 3 === 2) {
             spawnBone(265, 225, 270, 14, 0, 210, 'blue', 1.4, 2);
+          }
+        }
+      };
+    } else if (waveId === 5) {
+      // WAVE 5 (New Phase 1): Cardinal Blaster Crossfire + Vertical Bone Rain (Red Soul)
+      setBox(245, 225, 310, 185);
+      game.soul.mode = 'RED';
+      game.soul.x = 400;
+      game.soul.y = 318;
+      game.waveDuration = 8.4;
+
+      game.waveScript = (dt, t, prevT) => {
+        // Gentle falling bone rain with wide horizontal dodge lanes
+        const rainBeat = Math.floor(t / 0.42);
+        const prevRainBeat = Math.floor(prevT / 0.42);
+        if (rainBeat > prevRainBeat && t < 7.4) {
+          const laneX = 255 + ((rainBeat * 73) % 270);
+          const isCyan = rainBeat % 5 === 4;
+          spawnBone(laneX, 225, 16, 44, 0, 195, isCyan ? 'blue' : 'white', 1.6, 2);
+        }
+
+        // Alternating horizontal & vertical Gaster Blasters with clear charge telegraphs
+        const blastBeat = Math.floor(t / 1.15);
+        const prevBlastBeat = Math.floor(prevT / 1.15);
+        if (blastBeat > prevBlastBeat && t < 7.2) {
+          if (blastBeat % 2 === 1) {
+            const shotY = 265 + ((blastBeat * 47) % 105);
+            const fromLeft = blastBeat % 4 === 1;
+            if (fromLeft) {
+              spawnBlaster(110, shotY, 185, shotY, 0, 0.95, 0.58, 0.28, 28);
+            } else {
+              spawnBlaster(690, shotY, 615, shotY, Math.PI, 0.95, 0.58, 0.28, 28);
+            }
+          } else {
+            const shotX = 290 + ((blastBeat * 61) % 210);
+            spawnBlaster(shotX, 95, shotX, 165, Math.PI / 2, 0.95, 0.58, 0.28, 28);
+          }
+        }
+      };
+    } else if (waveId === 6) {
+      // WAVE 6 (New Phase 1): Scissors Bone Weave + Targeted Blaster Finale (Red Soul)
+      setBox(225, 230, 350, 180);
+      game.soul.mode = 'RED';
+      game.soul.x = 400;
+      game.soul.y = 320;
+      game.waveDuration = 8.4;
+
+      game.waveScript = (dt, t, prevT) => {
+        // Opposing top & bottom bone teeth sliding past each other in a scissor rhythm
+        const beat = Math.floor(t / 0.56);
+        const prevBeat = Math.floor(prevT / 0.56);
+        if (beat > prevBeat && t < 7.3) {
+          const topLen = 36 + (beat % 3) * 16;
+          const botLen = 36 + ((beat + 1) % 3) * 16;
+          spawnBone(560, 230, 16, topLen, -210, 0, 'white', 2.2, 2);
+          spawnBone(225, 410 - botLen, 16, botLen, 210, 0, 'white', 2.2, 2);
+
+          // Occasional targeted blaster aimed at the player's current spot
+          if (beat % 3 === 2) {
+            spawnTargetedBlaster(0.95, 0.58, 0.28, 28, 1);
           }
         }
       };
@@ -2090,7 +2156,7 @@
     sfx.sansVoice();
 
     startTypewriter("* ...", () => {
-      const nextWave = game.phase === 2 ? getNextPhase2Wave() : ((game.attacksDealt - 1) % 4) + 1;
+      const nextWave = game.phase === 2 ? getNextPhase2Wave() : getNextPhase1Wave();
       beginEnemyTurn(nextWave);
     });
   }
@@ -2137,7 +2203,7 @@
     game.subMenu = null;
     game.state = 'ENEMY_DIALOGUE';
     startTypewriter(item.desc, () => {
-      const nextWave = game.phase === 2 ? getNextPhase2Wave() : (game.turn % 4) + 1;
+      const nextWave = game.phase === 2 ? getNextPhase2Wave() : PHASE1_WAVES[game.turn % PHASE1_WAVES.length];
       beginEnemyTurn(nextWave);
     });
   }
@@ -2302,7 +2368,7 @@
             game.subMenu = null;
             game.state = 'ENEMY_DIALOGUE';
             startTypewriter(`* ${GAME_CONFIG.bossName.toUpperCase()} 1 ATK 1 DEF\n* The easiest enemy.\n* Can only deal 1 damage.`, () => {
-              const nextWave = game.phase === 2 ? getNextPhase2Wave() : (game.turn % 4) + 1;
+              const nextWave = game.phase === 2 ? getNextPhase2Wave() : PHASE1_WAVES[game.turn % PHASE1_WAVES.length];
               beginEnemyTurn(nextWave);
             });
           }
