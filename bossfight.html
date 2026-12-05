@@ -429,7 +429,13 @@
         "huff... puff...\nyou're really making\nme work for this,\nhuh?",
         "still standing?\nalright then...\nlet's see how you\nhandle THIS.",
         "don't get cocky\njust because you\nsurvived that.",
-        "my turn isn't over\nuntil you stay down."
+        "my turn isn't over\nuntil you stay down.",
+        "you're persistent,\ni'll give you that.",
+        "keep pushing...\nsee where it gets you.",
+        "tick tock...\nyour stamina is running out.",
+        "not bad at dodging...\nlet's see the next one.",
+        "you really want to see\nthe end of this song?",
+        "impressive endurance.\nlet's step it up."
       ]
     },
 
@@ -1449,7 +1455,8 @@
     shards: []
   };
 
-  const PHASE2_WAVES = [10, 11, 12, 13, 14, 15];
+  // Expanded Phase 2 wave pool with custom waves 16, 17, 18
+  const PHASE2_WAVES = [10, 11, 12, 13, 14, 15, 16, 17, 18];
   const PHASE1_WAVES = [1, 2, 3, 4, 5, 6];
 
   function getNextPhase1Wave() {
@@ -1658,7 +1665,7 @@
     game.platforms = [];
     game.warnings = [];
     keys.cancel = false;
-    game.soul.speed = [2, 4, 11, 13, 15].includes(waveId) ? 285 : 255;
+    game.soul.speed = [2, 4, 11, 13, 15, 16, 17, 18].includes(waveId) ? 285 : 255;
 
     game.soul.x = game.targetBox.x + game.targetBox.w / 2;
     game.soul.y = game.targetBox.y + game.targetBox.h / 2;
@@ -1874,7 +1881,6 @@
       game.waveDuration = 9.0;
 
       game.waveScript = (dt, t, prevT) => {
-        // Dense, fast bone rain with double drops and occasional upward-rising bones
         const rainBeat = Math.floor(t / 0.24);
         const prevRainBeat = Math.floor(prevT / 0.24);
         if (rainBeat > prevRainBeat && t < 8.0) {
@@ -1882,20 +1888,17 @@
           const isCyan = rainBeat % 6 === 5;
           spawnBone(laneX, 225, 16, 48, 0, 275, isCyan ? 'blue' : 'white', 1.25, 2);
 
-          // Spawn a second offset bone every other beat to tighten safe gaps
           if (rainBeat % 2 === 0) {
             const laneX2 = 250 + (((rainBeat * 79) + 145) % 282);
             spawnBone(laneX2, 225, 16, 44, 0, 265, 'white', 1.25, 2);
           }
 
-          // Periodic upward bone surge from the bottom
           if (rainBeat % 5 === 3) {
             const upX = 255 + ((rainBeat * 53) % 270);
             spawnBone(upX, 370, 16, 40, 0, -245, 'white', 1.3, 2);
           }
         }
 
-        // Faster horizontal, vertical, and aimed Gaster Blaster crossfire
         const blastBeat = Math.floor(t / 0.85);
         const prevBlastBeat = Math.floor(prevT / 0.85);
         if (blastBeat > prevBlastBeat && t < 7.8) {
@@ -1940,17 +1943,19 @@
       setBox(265, 230, 270, 180);
       game.soul.x = 400;
       game.soul.y = 320;
-      game.waveDuration = 9.0;
+      game.waveDuration = 16.5;
 
       game.waveScript = (dt, t, prevT) => {
         const beat = Math.floor(t / 0.62);
         const prevBeat = Math.floor(prevT / 0.62);
-        if (beat > prevBeat && t < 8.0) {
+        if (beat > prevBeat && t < 15.2) {
           const isBlueWave = beat % 4 === 3;
           if (isBlueWave) {
             const fromLeft = beat % 8 === 3;
             spawnBone(fromLeft ? 215 : 570, 230, 16, 180, fromLeft ? 245 : -245, 0, 'blue', 2.0, 2.5);
-            spawnTargetedBlaster(1.0, 0.46, 0.28, 30, 2.5);
+            if (beat % 8 === 3) {
+              spawnTargetedBlaster(1.0, 0.52, 0.28, 30, 2.5);
+            }
           } else {
             const highGap = beat % 2 === 0;
             const gapY = highGap ? 255 : 325;
@@ -1969,20 +1974,20 @@
       game.soul.mode = 'RED';
       game.soul.x = 400;
       game.soul.y = 318;
-      game.waveDuration = 9.2;
+      game.waveDuration = 16.5;
 
       game.waveScript = (dt, t, prevT) => {
         const step = Math.floor(t / 0.52);
         const prevStep = Math.floor(prevT / 0.52);
-        if (step > prevStep && t < 8.2) {
+        if (step > prevStep && t < 15.2) {
           const waveH = 44 + Math.sin(step * 0.85) * 24;
           spawnBone(555, 220, 16, waveH, -225, 0, 'white', 2.1, 2);
           spawnBone(235, 415 - waveH, 16, waveH, 225, 0, 'white', 2.1, 2);
         }
 
-        const blastBeat = Math.floor(t / 0.92);
-        const prevBlastBeat = Math.floor(prevT / 0.92);
-        if (blastBeat > prevBlastBeat && t < 8.0) {
+        const blastBeat = Math.floor(t / 1.85);
+        const prevBlastBeat = Math.floor(prevT / 1.85);
+        if (blastBeat > prevBlastBeat && t < 15.0) {
           const angle = blastBeat * 0.65;
           for (let side = 0; side < 2; side++) {
             const a = angle + side * Math.PI;
@@ -1990,7 +1995,7 @@
             const ty = 318 + Math.sin(a) * 165;
             const sx = 400 + Math.cos(a) * 430;
             const sy = 318 + Math.sin(a) * 340;
-            spawnBlaster(sx, sy, tx, ty, a + Math.PI, 1.0, 0.52, 0.26, 28, 2.5);
+            spawnBlaster(sx, sy, tx, ty, a + Math.PI, 1.0, 0.55, 0.26, 28, 2.5);
           }
         }
       };
@@ -1999,15 +2004,15 @@
       game.soul.mode = 'RED';
       game.soul.x = 315;
       game.soul.y = 318;
-      game.waveDuration = 9.0;
+      game.waveDuration = 22.0;
 
       let corridorY = 318;
       game.waveScript = (dt, t, prevT) => {
         const step = Math.floor(t / 0.135);
         const prevStep = Math.floor(prevT / 0.135);
-        if (step > prevStep && t < 8.1) {
-          const gapH = 66;
-          corridorY = 318 + Math.sin(t * 3.6) * 48;
+        if (step > prevStep && t < 20.8) {
+          const gapH = 68;
+          corridorY = 318 + Math.sin(t * 3.2) * 48;
           const topH = Math.max(10, corridorY - gapH / 2 - 225);
           const botY = corridorY + gapH / 2;
           const botH = Math.max(10, 410 - botY);
@@ -2016,16 +2021,16 @@
           spawnBone(575, botY, 16, botH, -315, 0, 'white', 1.45, 2);
         }
 
-        const blastBeat = Math.floor(t / 1.3);
-        const prevBlastBeat = Math.floor(prevT / 1.3);
-        if (blastBeat > prevBlastBeat && blastBeat >= 1 && t < 7.8) {
+        const blastBeat = Math.floor(t / 2.65);
+        const prevBlastBeat = Math.floor(prevT / 2.65);
+        if (blastBeat > prevBlastBeat && blastBeat >= 1 && t < 20.0) {
           const fromTop = blastBeat % 2 === 1;
           const tx = 275 + (blastBeat % 3) * 55;
           const ty = fromTop ? 168 : 465;
           const sx = tx;
           const sy = fromTop ? 90 : 540;
           const aimAngle = fromTop ? Math.PI / 2 : -Math.PI / 2;
-          spawnBlaster(sx, sy, tx, ty, aimAngle, 0.95, 0.48, 0.24, 26, 2.5);
+          spawnBlaster(sx, sy, tx, ty, aimAngle, 0.95, 0.52, 0.24, 26, 2.5);
         }
       };
     } else if (waveId === 15) {
@@ -2033,12 +2038,12 @@
       game.soul.mode = 'RED';
       game.soul.x = 400;
       game.soul.y = 320;
-      game.waveDuration = 8.8;
+      game.waveDuration = 16.5;
 
       game.waveScript = (dt, t, prevT) => {
         const step = Math.floor(t / 0.16);
         const prevStep = Math.floor(prevT / 0.16);
-        if (step > prevStep && t < 7.9) {
+        if (step > prevStep && t < 15.2) {
           const waveOffset = Math.sin(t * 4.2) * 38;
           const topLen = Math.max(14, 52 + waveOffset);
           const botLen = Math.max(14, 52 - waveOffset);
@@ -2046,8 +2051,84 @@
           spawnBone(215, 230, 16, topLen, 330, 0, 'white', 1.4, 2);
           spawnBone(215, 410 - botLen, 16, botLen, 330, 0, 'white', 1.4, 2);
 
-          if (step % 5 === 0) {
+          if (step % 6 === 0) {
             spawnBone(570, 230, 16, 180, -290, 0, 'blue', 1.5, 2.5);
+          }
+        }
+      };
+    } else if (waveId === 16) {
+      setBox(220, 220, 360, 190);
+      game.soul.x = 400;
+      game.soul.y = 315;
+      game.waveDuration = 16.5;
+      slamSoul('DOWN', 550);
+
+      game.waveScript = (dt, t, prevT) => {
+        const beat = Math.floor(t / 0.54);
+        const prevBeat = Math.floor(prevT / 0.54);
+        if (beat > prevBeat && t < 15.2) {
+          const isBlue = beat % 3 === 2;
+          if (isBlue) {
+            spawnBone(565, 220, 16, 190, -255, 0, 'blue', 2.2, 2.5);
+          } else {
+            const lowH = beat % 2 === 0 ? 32 : 22;
+            const topH = beat % 2 === 0 ? 60 : 75;
+            spawnBone(565, 410 - lowH, 16, lowH, -255, 0, 'white', 2.2, 2.5);
+            spawnBone(565, 220, 16, topH, -255, 0, 'white', 2.2, 2.5);
+          }
+
+          if (beat % 5 === 0) {
+            spawnBlaster(400, 90, 400, 160, Math.PI / 2, 1.0, 0.52, 0.26, 30, 2.5);
+          }
+        }
+      };
+    } else if (waveId === 17) {
+      setBox(200, 215, 400, 195);
+      game.soul.x = 400;
+      game.soul.y = 310;
+      game.waveDuration = 17.5;
+      slamSoul('DOWN', 540);
+      spawnWarning(200, 382, 400, 28, 0.45);
+      spawnPlatform(350, 330, 100, 0, 1.5, false);
+
+      game.waveScript = (dt, t, prevT) => {
+        if (prevT < 0.45 && t >= 0.45) {
+          spawnBone(200, 382, 400, 28, 0, 0, 'white', 17.0, 2.5);
+        }
+        const beat = Math.floor(t / 0.58);
+        const prevBeat = Math.floor(prevT / 0.58);
+        if (beat > prevBeat && t < 16.2) {
+          const py = beat % 2 === 0 ? 285 : 335;
+          spawnPlatform(580, py, 78, -230, 3.2, beat % 3 === 1);
+          if (beat % 4 === 2) {
+            spawnBone(585, 215, 16, 195, -240, 0, 'white', 2.5, 2.5);
+          }
+          if (beat % 6 === 0) {
+            spawnTargetedBlaster(0.95, 0.54, 0.25, 28, 2.5);
+          }
+        }
+      };
+    } else if (waveId === 18) {
+      setBox(240, 220, 320, 190);
+      game.soul.mode = 'RED';
+      game.soul.x = 400;
+      game.soul.y = 315;
+      game.waveDuration = 17.0;
+
+      game.waveScript = (dt, t, prevT) => {
+        const beat = Math.floor(t / 0.36);
+        const prevBeat = Math.floor(prevT / 0.36);
+        if (beat > prevBeat && t < 15.8) {
+          const laneX = 245 + ((beat * 67) % 290);
+          spawnBone(laneX, 220, 14, 42, 0, 275, beat % 4 === 3 ? 'blue' : 'white', 1.6, 2.5);
+
+          if (beat % 3 === 1) {
+            const sideY = 240 + ((beat * 43) % 140);
+            const fromLeft = beat % 6 === 1;
+            spawnBone(fromLeft ? 240 : 544, sideY, 42, 14, fromLeft ? 265 : -265, 0, 'white', 1.6, 2.5);
+          }
+          if (beat % 9 === 0) {
+            spawnTargetedBlaster(1.0, 0.52, 0.24, 30, 2.5);
           }
         }
       };
@@ -2055,15 +2136,15 @@
       setBox(245, 225, 310, 185);
       game.soul.x = 400;
       game.soul.y = 318;
-      game.waveDuration = 9.5;
+      game.waveDuration = 17.0;
 
       game.waveScript = (dt, t, prevT) => {
         if (prevT === 0 && t > 0) {
           slamSoul('DOWN', 620);
         }
-        if (t < 3.1) {
-          const hopBeat = Math.floor(t / 0.56);
-          const prevHopBeat = Math.floor(prevT / 0.56);
+        if (t < 5.5) {
+          const hopBeat = Math.floor(t / 0.58);
+          const prevHopBeat = Math.floor(prevT / 0.58);
           if (hopBeat > prevHopBeat) {
             const fromRight = hopBeat % 2 === 0;
             const bx = fromRight ? 545 : 245;
@@ -2073,37 +2154,36 @@
           }
         }
 
-        if (prevT < 3.2 && t >= 3.2) {
+        if (prevT < 5.6 && t >= 5.6) {
           game.flashAlpha = 1.0;
           game.bones = [];
           game.soul.mode = 'RED';
           game.soul.speed = 285;
-          spawnBlaster(400, 95, 400, 165, Math.PI / 2, 1.05, 0.44, 0.28, 32, 2.5);
-          spawnBlaster(400, 520, 400, 465, -Math.PI / 2, 1.05, 0.44, 0.28, 32, 2.5);
-          spawnBlaster(125, 318, 195, 318, 0, 1.05, 0.44, 0.28, 32, 2.5);
-          spawnBlaster(675, 318, 605, 318, Math.PI, 1.05, 0.44, 0.28, 32, 2.5);
+          spawnBlaster(400, 95, 400, 165, Math.PI / 2, 1.05, 0.48, 0.28, 32, 2.5);
+          spawnBlaster(400, 520, 400, 465, -Math.PI / 2, 1.05, 0.48, 0.28, 32, 2.5);
+          spawnBlaster(125, 318, 195, 318, 0, 1.05, 0.48, 0.28, 32, 2.5);
+          spawnBlaster(675, 318, 605, 318, Math.PI, 1.05, 0.48, 0.28, 32, 2.5);
         }
-        if (prevT < 4.2 && t >= 4.2) {
-          spawnBlaster(155, 125, 220, 190, Math.PI / 4, 1.1, 0.44, 0.28, 34, 2.5);
-          spawnBlaster(645, 125, 580, 190, (3 * Math.PI) / 4, 1.1, 0.44, 0.28, 34, 2.5);
-          spawnBlaster(155, 510, 220, 445, -Math.PI / 4, 1.1, 0.44, 0.28, 34, 2.5);
-          spawnBlaster(645, 510, 580, 445, -(3 * Math.PI) / 4, 1.1, 0.44, 0.28, 34, 2.5);
+        if (prevT < 7.5 && t >= 7.5) {
+          spawnBlaster(155, 125, 220, 190, Math.PI / 4, 1.1, 0.48, 0.28, 34, 2.5);
+          spawnBlaster(645, 125, 580, 190, (3 * Math.PI) / 4, 1.1, 0.48, 0.28, 34, 2.5);
+          spawnBlaster(155, 510, 220, 445, -Math.PI / 4, 1.1, 0.48, 0.28, 34, 2.5);
+          spawnBlaster(645, 510, 580, 445, -(3 * Math.PI) / 4, 1.1, 0.48, 0.28, 34, 2.5);
         }
-        if (prevT < 5.25 && t >= 5.25) {
-          spawnTargetedBlaster(1.1, 0.42, 0.28, 32, 2.5);
-          spawnTargetedBlaster(1.1, 0.54, 0.28, 32, 2.5);
+        if (prevT < 9.5 && t >= 9.5) {
+          spawnTargetedBlaster(1.1, 0.48, 0.28, 32, 2.5);
         }
 
-        if (prevT < 6.4 && t >= 6.4) {
+        if (prevT < 11.2 && t >= 11.2) {
           game.flashAlpha = 1.0;
           game.blasters = [];
           game.soul.mode = 'RED';
-          spawnBone(545, 225, 18, 185, -210, 0, 'blue', 2.0, 2.5);
-          spawnBone(245, 225, 18, 185, 210, 0, 'blue', 2.0, 2.5);
+          spawnBone(545, 225, 18, 185, -210, 0, 'blue', 2.4, 2.5);
+          spawnBone(245, 225, 18, 185, 210, 0, 'blue', 2.4, 2.5);
         }
-        if (prevT < 7.6 && t >= 7.6) {
-          spawnTargetedBlaster(1.15, 0.46, 0.30, 34, 2.5);
-          spawnBone(245, 225, 310, 16, 0, 195, 'blue', 1.8, 2.5);
+        if (prevT < 13.6 && t >= 13.6) {
+          spawnTargetedBlaster(1.15, 0.52, 0.30, 34, 2.5);
+          spawnBone(245, 225, 310, 16, 0, 195, 'blue', 2.2, 2.5);
         }
       };
     } else if (waveId === 99) {
@@ -2452,7 +2532,8 @@
       return;
     }
 
-    if (game.phase === 2 && game.attacksDealt >= 12) {
+    // Extended Phase 2: Requires 20 attacks dealt (13 Phase 2 turns) before Special Attack
+    if (game.phase === 2 && game.attacksDealt >= 20) {
       game.turn = 99;
       game.sans.eyeState = 'glow';
       game.sans.speech = GAME_CONFIG.dialogue.specialAttack;
@@ -3551,10 +3632,8 @@
     sfx.menuSelect();
     closeAllModals();
     if (game.state === 'ENEMY_TURN' || game.state === 'MERCY_TRAP') {
-      // Restart the currently active wave from 0.0s
       beginEnemyTurn(game.currentWaveId, true);
     } else if (game.waveHistory.length > 0) {
-      // Replay the most recently completed wave
       const lastWave = game.waveHistory[game.waveHistory.length - 1];
       beginEnemyTurn(lastWave, true);
     } else {
