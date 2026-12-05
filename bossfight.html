@@ -367,7 +367,7 @@
     },
 
     audio: {
-      phase1Ost: 'My jealousy (Original ver.)--DJMAX-(118k).mp3', // <-- Replace with exact GitHub filename for Phase 1
+      phase1Ost: 'My jealousy (Original ver.)--DJMAX-(118k).mp3',
       phase2Ost: '161. Subzero.mp3'
     },
 
@@ -567,7 +567,7 @@
       return;
     }
     const rawFile = phase === 2 ? GAME_CONFIG.audio.phase2Ost : GAME_CONFIG.audio.phase1Ost;
-    if (!rawFile || rawFile === 'PUT_YOUR_PHASE_1_FILENAME_HERE.mp3') {
+    if (!rawFile) {
       customOstFailed = true;
       ostAudioEl.removeAttribute('src');
       return;
@@ -576,21 +576,9 @@
     if (ostAudioEl.getAttribute('src') !== encoded) {
       customOstFailed = false;
       ostAudioEl.src = encoded;
-      ostAudioEl.volume = 0.55 * sfx.volume;
+      ostAudioEl.volume = 0.55 * (typeof sfx !== 'undefined' ? sfx.volume : 1.0);
       ostAudioEl.load();
     }
-  }
-
-  if (ostAudioEl) {
-    ostAudioEl.addEventListener('error', () => {
-      customOstFailed = true;
-      if (sfx.bgmPlaying && !sfx.bgmTimer) {
-        sfx.startSynthBGM();
-      }
-    });
-    loadOstTrack(1);
-  } else {
-    customOstFailed = true;
   }
 
   class SoundEngine {
@@ -918,6 +906,18 @@
   }
 
   const sfx = new SoundEngine();
+
+  if (ostAudioEl) {
+    ostAudioEl.addEventListener('error', () => {
+      customOstFailed = true;
+      if (sfx.bgmPlaying && !sfx.bgmTimer) {
+        sfx.startSynthBGM();
+      }
+    });
+    loadOstTrack(1);
+  } else {
+    customOstFailed = true;
+  }
 
   /* =========================================================================
      2. INPUT HANDLING (KEYBOARD + MOBILE TOUCH D-PAD & ACTION BUTTONS)
