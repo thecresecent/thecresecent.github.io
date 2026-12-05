@@ -367,7 +367,8 @@
     },
 
     audio: {
-      ost: '161. Subzero.mp3'
+      phase1Ost: 'PUT_YOUR_PHASE_1_FILENAME_HERE.mp3', // <-- Replace with exact GitHub filename for Phase 1
+      phase2Ost: '161. Subzero.mp3'
     },
 
     images: {
@@ -558,12 +559,36 @@
      ========================================================================= */
   const ostAudioEl = document.getElementById('ostAudio');
   let customOstFailed = false;
-  if (ostAudioEl && GAME_CONFIG.audio && GAME_CONFIG.audio.ost) {
-    ostAudioEl.src = encodeURI(GAME_CONFIG.audio.ost);
-    ostAudioEl.volume = 0.55;
+  let currentOstPhase = 1;
+
+  function loadOstTrack(phase = 1) {
+    if (!ostAudioEl || !GAME_CONFIG.audio) {
+      customOstFailed = true;
+      return;
+    }
+    const rawFile = phase === 2 ? GAME_CONFIG.audio.phase2Ost : GAME_CONFIG.audio.phase1Ost;
+    if (!rawFile || rawFile === 'PUT_YOUR_PHASE_1_FILENAME_HERE.mp3') {
+      customOstFailed = true;
+      ostAudioEl.removeAttribute('src');
+      return;
+    }
+    const encoded = encodeURI(rawFile);
+    if (ostAudioEl.getAttribute('src') !== encoded) {
+      customOstFailed = false;
+      ostAudioEl.src = encoded;
+      ostAudioEl.volume = 0.55 * sfx.volume;
+      ostAudioEl.load();
+    }
+  }
+
+  if (ostAudioEl) {
     ostAudioEl.addEventListener('error', () => {
       customOstFailed = true;
+      if (sfx.bgmPlaying && !sfx.bgmTimer) {
+        sfx.startSynthBGM();
+      }
     });
+    loadOstTrack(1);
   } else {
     customOstFailed = true;
   }
@@ -755,11 +780,24 @@
       this.playTone(300, 0.3, 'sawtooth', 0.12, 55);
     }
 
-    startBGM() {
+    startBGM(phase = game.phase, restartFromZero = false) {
+      const targetPhase = phase === 2 ? 2 : 1;
+      const phaseChanged = currentOstPhase !== targetPhase;
+      currentOstPhase = targetPhase;
+
+      if (phaseChanged || restartFromZero) {
+        this.stopBGM(true);
+      }
+
       if (this.muted || this.bgmPlaying) return;
       this.bgmPlaying = true;
 
+      loadOstTrack(targetPhase);
+
       if (ostAudioEl && ostAudioEl.getAttribute('src') && !customOstFailed) {
+        if (restartFromZero || phaseChanged) {
+          ostAudioEl.currentTime = 0;
+        }
         ostAudioEl.muted = this.muted;
         const p = ostAudioEl.play();
         if (p !== undefined) {
@@ -862,10 +900,15 @@
       }, stepMs);
     }
 
-    stopBGM() {
+    stopBGM(resetTime = false) {
       this.bgmPlaying = false;
-      if (ostAudioEl && !ostAudioEl.paused) {
-        ostAudioEl.pause();
+      if (ostAudioEl) {
+        if (!ostAudioEl.paused) {
+          ostAudioEl.pause();
+        }
+        if (resetTime) {
+          try { ostAudioEl.currentTime = 0; } catch (e) {}
+        }
       }
       if (this.bgmTimer) {
         clearInterval(this.bgmTimer);
@@ -1434,10 +1477,11 @@
   }
 
   function resetGame(startAtPhase2 = false) {
-    sfx.stopBGM();
+    sfx.stopBGM(true);
     hideEndingVideos();
     game.state = 'INTRO_DIALOGUE';
     game.phase = startAtPhase2 ? 2 : 1;
+    loadOstTrack(game.phase);
     game.turn = startAtPhase2 ? 9 : 0;
     game.attacksDealt = startAtPhase2 ? 7 : 0;
     game.phase2WaveIdx = 0;
@@ -1499,7 +1543,7 @@
       sfx.sansVoice();
       startTypewriter("* You feel your sins crawling on\n  your back.", () => {
         game.sans.speech = '';
-        sfx.startBGM();
+        sfx.startBGM(2, true);
         beginEnemyTurn(getNextPhase2Wave());
       });
     } else {
@@ -1515,7 +1559,7 @@
           startTypewriter("* ...", () => {
             game.sans.speech = '';
             sfx.battleStart();
-            sfx.startBGM();
+            sfx.startBGM(1, true);
             beginEnemyTurn(0);
           });
         });
@@ -2239,7 +2283,7 @@
      ========================================================================= */
   function triggerGameOver() {
     game.state = 'GAME_OVER';
-    sfx.stopBGM();
+    sfx.stopBGM(true);
     sfx.soulShatter();
     game.bones = [];
     game.blasters = [];
@@ -2402,7 +2446,7 @@
       game.sans.speech = GAME_CONFIG.dialogue.phase2Start;
       sfx.sansVoice();
       startTypewriter("* ...", () => {
-        sfx.startBGM();
+        sfx.startBGM(2, true);
         beginEnemyTurn(getNextPhase2Wave());
       });
       return;
@@ -3534,7 +3578,7 @@
     sfxVolLabel.textContent = `${pct}%`;
     const vol = sfx.setVolume(pct / 100);
     if (vol > 0 && !sfx.bgmPlaying && ['ENEMY_TURN', 'MENU', 'FIGHT_BAR', 'ENEMY_DIALOGUE'].includes(game.state)) {
-      sfx.startBGM();
+      sfx.startBGM(game.phase, false);
     }
   });
 
